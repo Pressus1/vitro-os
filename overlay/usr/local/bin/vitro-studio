@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""
+VitroOS 2.1 — Студия Vitro (Sidebar Glass Architecture)
+Features:
+  - Sculpted left sidebar rail (no generic GTK tabs!)
+  - Glass & Scenes with active preset/wallpaper highlight borders
+  - 8 Native Skills grid with 1-click run
+  - Interactive MCP JSON-RPC 2.0 Tool Playground with live formatted output
+  - Cairo Dual-Ring RAM + ZRAM live gauges & Top-5 processes table
+"""
+
+import json
+import math
+import os
+import re
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
+import cairo
+
+HOME = os.path.expanduser("~")
+PICOM_CONF = os.path.join(HOME, ".config/picom/picom.conf")
+MODE_FILE = os.path.join(HOME, ".config/vitro-glass-mode")
+WALL_FILE = os.path.join(HOME, ".config/vitro-wallpaper")
+WALL_DIR = "/usr/share/backgrounds/vitro"
+SKILL_REG = "/etc/vitro/skills/registry.json"
+
+STUDIO_CSS = b"""
+window {
+    background-color: #0B0C10;
+    color: #F4EFE6;
+}
+.sidebar-rail {
+    background-color: #08090C;
+    border-right: 1px solid rgba(255, 248, 235, 0.09);
+}
+.rail-brand {
+    font-size: 16px;
+    font-weight: 700;
+    color: #FAF6F0;
+}
+.rail-ver {
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    color: #E5B87A;
+    font-weight: 700;
+}
+button.nav-item {
+    background-image: none;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #A8A29E;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+button.nav-item:hover {
+    background-color: rgba(255, 250, 240, 0.06);
+    color: #F4EFE6;
+}
+button.nav-item-active {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.18);
+    border: 1px solid rgba(229, 184, 122, 0.50);
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #FEF3C7;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #FAF6F0;
+}
+.st-sub {
+    font-size: 11px;
+    color: #A8A29E;
+}
+.st-card {
+    background-color: rgba(255, 250, 240, 0.04);
+    border: 1px solid rgba(255, 248, 235, 0.10);
+    border-radius: 16px;
+    padding: 14px;
+}
+.st-head {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #E5B87A;
+    margin-bottom: 4px;
+}
+.st-ok {
+    background-color: rgba(94, 234, 212, 0.13);
+    border: 1px solid rgba(94, 234, 212, 0.36);
+    border-radius: 99px;
+    padding: 3px 10px;
+    color: #5EEAD4;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+button.st-btn {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    border: 1px solid rgba(255, 248, 235, 0.12);
+    border-radius: 11px;
+    padding: 8px 12px;
+    color: #F4EFE6;
+}
+button.st-btn:hover {
+    background-color: rgba(229, 184, 122, 0.18);
+    border-color: rgba(229, 184, 122, 0.48);
+}
+button.st-btn-active {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.24);
+    border: 1.5px solid #E5B87A;
+    border-radius: 11px;
+    padding: 8px 12px;
+    color: #FEF3C7;
+    font-weight: 700;
+}
+button.st-accent {
+    background-image: none;
+    background-color: rgba(94, 234, 212, 0.16);
+    border: 1px solid rgba(94, 234, 212, 0.55);
+    border-radius: 11px;
+    padding: 8px 14px;
+    color: #CCFBF1;
+    font-weight: 700;
+}
+button.st-accent:hover {
+    background-color: rgba(94, 234, 212, 0.28);
+}
+.mono-out {
+    background-color: #07080B;
+    border: 1px solid rgba(255, 248, 235, 0.10);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    color: #99F6E4;
+}
+"""
+
+
+def mem_stats():
+    info = {}
+    with open("/proc/meminfo", encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2:
+                info[p[0].rstrip(":")] = int(p[1])
+    total = max(1, info.get("MemTotal", 1) // 1024)
+    avail = info.get("MemAvailable", 0) // 1024
+    used = max(0, total - avail)
+    sw_t = max(1, info.get("SwapTotal", 0) // 1024)
+    sw_f = info.get("SwapFree", 0) // 1024
+    return used, total, max(0, sw_t - sw_f), sw_t
+
+
+class DualRingWidget(Gtk.DrawingArea):
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(460, 124)
+        self.data = (280, 1024, 10, 480)
+        self.connect("draw", self._draw)
+
+    def set_data(self, u, t, su, st):
+        self.data = (u, max(1, t), su, max(1, st))
+        self.queue_draw()
+
+    def _draw_ring(self, cr, cx, cy, r, frac, color, top_txt, sub_txt):
+        cr.set_line_width(8.0)
+        cr.set_source_rgba(1.0, 0.96, 0.90, 0.08)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
+
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_source_rgba(*color)
+        cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + min(1.0, max(0.03, frac)) * 2 * math.pi)
+        cr.stroke()
+
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(14)
+        cr.set_source_rgba(0.98, 0.96, 0.94, 0.96)
+        ext = cr.text_extents(top_txt)
+        cr.move_to(cx - ext.width / 2, cy + 3)
+        cr.show_text(top_txt)
+
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(10)
+        cr.set_source_rgba(0.66, 0.64, 0.62, 0.95)
+        ext2 = cr.text_extents(sub_txt)
+        cr.move_to(cx - ext2.width / 2, cy + 19)
+        cr.show_text(sub_txt)
+
+    def _draw(self, _w, cr):
+        u, t, su, st = self.data
+        self._draw_ring(cr, 95, 62, 46, u / t, (0.37, 0.92, 0.83, 0.95), f"{u} МБ", f"ОЗУ {int(u * 100 / t)}%")
+        self._draw_ring(cr, 290, 62, 46, su / st, (0.90, 0.72, 0.48, 0.95), f"{su} МБ", f"ZRAM / {st}")
+        return False
+
+
+class VitroStudio(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Студия Vitro 2.1")
+        self.set_wmclass("Vitro-studio", "Vitro-studio")
+        self.set_default_size(860, 560)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(STUDIO_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.glass_btns = {}
+        self.wall_btns = {}
+        self.nav_btns = {}
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.add(outer)
+
+        # Left Sidebar Rail
+        rail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        rail.set_size_request(210, -1)
+        rail.get_style_context().add_class("sidebar-rail")
+        rail.set_margin_top(0)
+        rail_pad = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        rail_pad.set_margin_top(18)
+        rail_pad.set_margin_bottom(16)
+        rail_pad.set_margin_start(14)
+        rail_pad.set_margin_end(14)
+        rail.pack_start(rail_pad, True, True, 0)
+
+        b_lbl = Gtk.Label(label="❖  Студия Vitro")
+        b_lbl.set_xalign(0)
+        b_lbl.get_style_context().add_class("rail-brand")
+        v_lbl = Gtk.Label(label="SPATIAL GLASS · V2.1")
+        v_lbl.set_xalign(0)
+        v_lbl.get_style_context().add_class("rail-ver")
+        rail_pad.pack_start(b_lbl, False, False, 0)
+        rail_pad.pack_start(v_lbl, False, False, 6)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(140)
+
+        nav_items = [
+            ("glass", "✦  Стекло и сцены", self.page_glass),
+            ("skills", "⚡  Навыки ОС", self.page_skills),
+            ("mcp", "⌘  MCP-сервер", self.page_mcp),
+            ("ram", "◔  Память и ОЗУ", self.page_ram),
+            ("sys", "⚙  Система и диск", self.page_sys),
+        ]
+        for key, label, builder in nav_items:
+            self.stack.add_named(builder(), key)
+            btn = Gtk.Button(label=label)
+            btn.set_alignment(0.0, 0.5) if hasattr(btn, "set_alignment") else None
+            lbl_child = btn.get_child()
+            if isinstance(lbl_child, Gtk.Label):
+                lbl_child.set_xalign(0)
+            btn.connect("clicked", lambda _w, k=key: self.select_page(k))
+            self.nav_btns[key] = btn
+            rail_pad.pack_start(btn, False, False, 0)
+
+        mcp_pill = Gtk.Label(label="● MCP 2.0 АКТИВЕН")
+        mcp_pill.get_style_context().add_class("st-ok")
+        rail_pad.pack_end(mcp_pill, False, False, 4)
+
+        outer.pack_start(rail, False, False, 0)
+        outer.pack_start(self.stack, True, True, 0)
+
+        self.select_page("glass")
+        self.sync_active_states()
+        GLib.timeout_add_seconds(2, self.refresh_ram)
+        self.refresh_ram()
+
+    def select_page(self, key):
+        self.stack.set_visible_child_name(key)
+        for k, b in self.nav_btns.items():
+            ctx = b.get_style_context()
+            ctx.remove_class("nav-item")
+            ctx.remove_class("nav-item-active")
+            ctx.add_class("nav-item-active" if k == key else "nav-item")
+
+    def make_page(self, title, subtitle):
+        p = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        p.set_margin_top(20); p.set_margin_bottom(18); p.set_margin_start(24); p.set_margin_end(24)
+        t = Gtk.Label(label=title); t.set_xalign(0); t.get_style_context().add_class("page-title")
+        s = Gtk.Label(label=subtitle); s.set_xalign(0); s.get_style_context().add_class("st-sub")
+        p.pack_start(t, False, False, 0)
+        p.pack_start(s, False, False, 0)
+        return p
+
+    def card(self, heading):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        box.get_style_context().add_class("st-card")
+        lbl = Gtk.Label(label=heading); lbl.set_xalign(0); lbl.get_style_context().add_class("st-head")
+        box.pack_start(lbl, False, False, 0)
+        return box
+
+    def sync_active_states(self):
+        cur_mode = open(MODE_FILE).read().strip() if os.path.exists(MODE_FILE) else "standard"
+        for m, b in self.glass_btns.items():
+            ctx = b.get_style_context()
+            ctx.remove_class("st-btn"); ctx.remove_class("st-btn-active")
+            ctx.add_class("st-btn-active" if m == cur_mode else "st-btn")
+        cur_wall = open(WALL_FILE).read().strip() if os.path.exists(WALL_FILE) else "/usr/share/backgrounds/vitro/vitro-eclipse.jpg"
+        for p, b in self.wall_btns.items():
+            ctx = b.get_style_context()
+            ctx.remove_class("st-btn"); ctx.remove_class("st-btn-active")
+            ctx.add_class("st-btn-active" if p == cur_wall else "st-btn")
+
+    def page_glass(self):
+        p = self.make_page("Оптическое стекло и сцены", "Настраивайте матовость размытия Picom и выбирайте архитектурный фон на лету.")
+        c1 = self.card("ИНТЕНСИВНОСТЬ СТЕКЛА (PICOM DUAL-KAWASE)")
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for lbl, mode, st in [("Мягкое", "soft", 4), ("Стандарт", "standard", 7), ("Глубокое", "deep", 10), ("Лёгкий", "lite", None), ("Выкл", "off", None)]:
+            b = Gtk.Button(label=lbl)
+            b.connect("clicked", lambda _w, m=mode, s=st: self.set_glass(m, s))
+            self.glass_btns[mode] = b
+            row.pack_start(b, True, True, 0)
+        c1.pack_start(row, False, False, 0)
+        p.pack_start(c1, False, False, 0)
+
+        c2 = self.card("АРХИТЕКТУРНЫЕ СЦЕНЫ ОБОЕВ")
+        wrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        if os.path.isdir(WALL_DIR):
+            for fname in sorted(os.listdir(WALL_DIR)):
+                if not fname.lower().endswith((".jpg", ".jpeg", ".png")):
+                    continue
+                fpath = os.path.join(WALL_DIR, fname)
+                vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(fpath, 162, 92, True)
+                    img = Gtk.Image.new_from_pixbuf(pb)
+                except Exception:
+                    img = Gtk.Label(label=fname)
+                b = Gtk.Button(); b.add(img)
+                b.connect("clicked", lambda _w, fp=fpath: self.set_wall(fp))
+                self.wall_btns[fpath] = b
+                vb.pack_start(b, False, False, 0)
+                nm = Gtk.Label(label=os.path.splitext(fname)[0].replace("vitro-", "").title())
+                nm.get_style_context().add_class("st-sub")
+                vb.pack_start(nm, False, False, 0)
+                wrow.pack_start(vb, True, True, 0)
+        c2.pack_start(wrow, False, False, 0)
+        p.pack_start(c2, False, False, 0)
+        return p
+
+    def set_glass(self, mode, strength):
+        os.makedirs(os.path.dirname(MODE_FILE), exist_ok=True)
+        open(MODE_FILE, "w").write(mode)
+        if strength is not None and os.path.exists(PICOM_CONF):
+            txt = re.sub(r"strength\s*=\s*\d+;", f"strength = {strength};", open(PICOM_CONF).read())
+            open(PICOM_CONF, "w").write(txt)
+        subprocess.Popen(["/usr/local/bin/vitro-picom-start"])
+        self.sync_active_states()
+
+    def set_wall(self, path):
+        open(WALL_FILE, "w").write(path)
+        subprocess.Popen(["feh", "--no-fehbg", "--bg-fill", path])
+        self.sync_active_states()
+
+    def page_skills(self):
+        p = self.make_page("Навыки VitroOS", "8 модульных системных навыков — запускайте в 1 клик или из Командной линзы (Super).")
+        c1 = self.card("РЕЕСТР НАВЫКОВ (/etc/vitro/skills/registry.json)")
+        grid = Gtk.Grid(column_spacing=10, row_spacing=10)
+        skills = json.load(open(SKILL_REG, encoding="utf-8")).get("skills", []) if os.path.exists(SKILL_REG) else []
+        for idx, sk in enumerate(skills):
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("st-btn")
+            btn.set_hexpand(True)
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            l1 = Gtk.Label(label=f"{sk['icon']}  {sk['name']}"); l1.set_xalign(0)
+            l2 = Gtk.Label(label=sk["description"]); l2.set_xalign(0); l2.set_ellipsize(3); l2.set_max_width_chars(32)
+            l2.get_style_context().add_class("st-sub")
+            vb.pack_start(l1, False, False, 0); vb.pack_start(l2, False, False, 0)
+            btn.add(vb)
+            btn.connect("clicked", lambda _w, sid=sk["id"]: subprocess.Popen(["/usr/local/bin/vitro-skill", "run", sid]))
+            grid.attach(btn, idx % 2, idx // 2, 1, 1)
+        c1.pack_start(grid, False, False, 2)
+        p.pack_start(c1, False, False, 0)
+        return p
+
+    def page_mcp(self):
+        p = self.make_page("Встроенный MCP-сервер", "Локальный JSON-RPC 2.0 сервер (/usr/local/bin/vitro-mcp-server) для управления ОС ИИ-агентами.")
+        c1 = self.card("ИНТЕРАКТИВНЫЙ ТЕСТ ИНСТРУМЕНТОВ MCP")
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for lbl, tool, args in [
+            ("Статус ОЗУ", "vitro_system_status", {}),
+            ("Список навыков", "vitro_list_skills", {}),
+            ("Турбо-ОЗУ", "vitro_boost_ram", {}),
+            ("Тест-уведомление", "vitro_notify", {"title": "Vitro MCP 2.1", "message": "Инструмент MCP отработал успешно"}),
+        ]:
+            b = Gtk.Button(label=f"▶ {lbl}")
+            b.get_style_context().add_class("st-accent")
+            b.connect("clicked", lambda _w, t=tool, a=args: self.call_mcp(t, a))
+            row.pack_start(b, True, True, 0)
+        c1.pack_start(row, False, False, 0)
+
+        self.mcp_out = Gtk.Label(label="Нажмите любой инструмент выше, чтобы увидеть живой JSON-RPC 2.0 ответ сервера.")
+        self.mcp_out.set_xalign(0); self.mcp_out.set_line_wrap(True)
+        self.mcp_out.get_style_context().add_class("mono-out")
+        c1.pack_start(self.mcp_out, True, True, 4)
+        p.pack_start(c1, True, True, 0)
+        return p
+
+    def call_mcp(self, tool, args):
+        req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}) + "\n"
+        try:
+            res = subprocess.run(["/usr/local/bin/vitro-mcp-server"], input=req, text=True, capture_output=True, timeout=5)
+            parsed = json.loads(res.stdout.strip().splitlines()[-1])
+            text_val = parsed["result"]["content"][0]["text"]
+            pretty = json.dumps(json.loads(text_val), ensure_ascii=False, indent=2)
+            self.mcp_out.set_text(pretty[:560])
+        except Exception as exc:
+            self.mcp_out.set_text(f"Ошибка MCP: {exc}")
+
+    def page_ram(self):
+        p = self.make_page("Оперативная память и ZRAM", "Контроль минимального потребления ОЗУ в реальном времени.")
+        c1 = self.card("ТЕЛЕМЕТРИЯ ПАМЯТИ")
+        self.dual_ring = DualRingWidget()
+        c1.pack_start(self.dual_ring, False, False, 0)
+        arow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        b1 = Gtk.Button(label="⚡ Турбо-очистка ОЗУ")
+        b1.get_style_context().add_class("st-accent")
+        b1.connect("clicked", lambda _w: (subprocess.Popen(["/usr/local/bin/vitro-skill", "run", "ram-boost"]), GLib.timeout_add(400, self.refresh_ram)))
+        b2 = Gtk.Button(label="Открыть htop")
+        b2.get_style_context().add_class("st-btn")
+        b2.connect("clicked", lambda _w: subprocess.Popen(["xfce4-terminal", "-e", "htop"]))
+        arow.pack_start(b1, False, False, 0); arow.pack_start(b2, False, False, 0)
+        c1.pack_start(arow, False, False, 2)
+        p.pack_start(c1, False, False, 0)
+
+        c2 = self.card("ТОП ПРОЦЕССОВ ПО ПАМЯТИ")
+        self.top_proc_lbl = Gtk.Label(label="...")
+        self.top_proc_lbl.set_xalign(0)
+        self.top_proc_lbl.get_style_context().add_class("mono-out")
+        c2.pack_start(self.top_proc_lbl, False, False, 0)
+        p.pack_start(c2, False, False, 0)
+        return p
+
+    def refresh_ram(self):
+        u, t, su, st = mem_stats()
+        self.dual_ring.set_data(u, t, su, st)
+        try:
+            out = subprocess.check_output(
+                ["sh", "-c", "ps -eo comm,rss --sort=-rss | awk 'NR>1 && NR<=6 {printf \"%-18s %4d МБ\\n\", $1, $2/1024}'"],
+                text=True, stderr=subprocess.DEVNULL
+            )
+            self.top_proc_lbl.set_text(out.strip())
+        except Exception:
+            pass
+        return True
+
+    def page_sys(self):
+        p = self.make_page("Устройства и установка на диск", "Быстрый доступ к сети, звуку, экрану и мастеру установки VitroOS 2.1.")
+        c1 = self.card("СИСТЕМНЫЕ УТИЛИТЫ")
+        g = Gtk.Grid(column_spacing=10, row_spacing=10)
+        for idx, (lbl, cmd) in enumerate([
+            ("📶  Wi-Fi (стеклянное меню)", ["/usr/local/bin/vitro-wifi", "menu"]),
+            ("🌐  Редактор сетей", ["nm-connection-editor"]),
+            ("🔊  Микшер звука", ["pavucontrol"]),
+            ("🖥  Экран и разрешение", ["arandr"]),
+        ]):
+            b = Gtk.Button(label=lbl); b.get_style_context().add_class("st-btn"); b.set_hexpand(True)
+            b.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+            g.attach(b, idx % 2, idx // 2, 1, 1)
+        c1.pack_start(g, False, False, 2)
+        p.pack_start(c1, False, False, 0)
+
+        c2 = self.card("УСТАНОВКА VITROOS 2.1 НА SSD / HDD")
+        bi = Gtk.Button(label="💿 Запустить мастер установки на диск")
+        bi.get_style_context().add_class("st-accent")
+        bi.connect("clicked", lambda _w: subprocess.Popen(["xfce4-terminal", "-e", "sudo /usr/local/bin/vitro-install"]))
+        c2.pack_start(bi, False, False, 2)
+        p.pack_start(c2, False, False, 0)
+        return p
+
+
+if __name__ == "__main__":
+    w = VitroStudio()
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    Gtk.main()

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "vitro-os": {
+      "command": "/usr/local/bin/vitro-mcp-server",
+      "args": [],
+      "description": "VitroOS 2.0 Native OS Control MCP Server (RAM, Glass Blur, Wallpapers, Skills, Apps, Notifications)"
+    }
+  }
+}

@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""
+VitroOS 2.1 — Spatial Frosted-Glass Command Lens (vitro-lens)
+Unified Spotlight with segmented filter tabs (Всё / Программы / Навыки / MCP),
+clean Russian labels (zero truncation), live keyboard navigation (↑↓/Tab/Enter/Esc),
+shortcut keycaps, and crisp Papirus icons.
+"""
+
+import configparser
+import json
+import math
+import os
+import shlex
+import subprocess
+import sys
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf
+import cairo
+
+LOCK_PID = "/tmp/vitro-lens.pid"
+APP_DIRS = ["/usr/share/applications", os.path.expanduser("~/.local/share/applications")]
+SKILL_REG = "/etc/vitro/skills/registry.json"
+
+FRIENDLY_APPS = {
+    "vitro-files": ("Файлы", "Super+E", 0),
+    "firefox-esr": ("Браузер", "Super+B", 1),
+    "xfce4-terminal": ("Терминал", "Super+T", 2),
+    "vitro-studio": ("Студия Vitro", "Super+I", 3),
+    "org.xfce.mousepad": ("Заметки", "", 4),
+    "mousepad": ("Заметки", "", 4),
+    "gpicview": ("Картинки", "", 5),
+    "xarchiver": ("Архивы", "", 6),
+    "pavucontrol": ("Звук", "", 7),
+    "arandr": ("Экран", "", 8),
+    "vitro-wifi": ("Wi-Fi", "", 9),
+    "htop": ("Процессы", "Ctrl+Shift+Esc", 10),
+}
+
+MCP_QUICK_ACTIONS = [
+    {"id": "vitro_system_status", "icon": "◔", "name": "MCP: Статус системы", "desc": "Получить телеметрию ОЗУ, ZRAM, ядра и сцены через JSON-RPC", "args": {}},
+    {"id": "vitro_boost_ram", "icon": "⚡", "name": "MCP: Очистка ОЗУ", "desc": "Сбросить кэши ядра через инструмент vitro_boost_ram", "args": {}},
+    {"id": "vitro_switch_wallpaper", "icon": "◈", "name": "MCP: Сцена Quartz", "desc": "Переключить обои на Quartz через MCP", "args": {"scene": "quartz"}},
+    {"id": "vitro_set_glass_mode", "icon": "✦", "name": "MCP: Глубокое стекло", "desc": "Усилить матовое размытие (strength=10) через MCP", "args": {"mode": "deep"}},
+]
+
+LENS_CSS = b"""
+window.vitro-lens {
+    background-color: transparent;
+}
+entry.lens-search {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.075);
+    border: 1px solid rgba(255, 248, 235, 0.20);
+    border-radius: 14px;
+    padding: 12px 16px;
+    color: #FAF6F0;
+    font-size: 14px;
+    caret-color: #E5B87A;
+}
+entry.lens-search:focus {
+    border-color: rgba(229, 184, 122, 0.72);
+}
+button.tab-pill {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.05);
+    border: 1px solid rgba(255, 248, 235, 0.10);
+    border-radius: 10px;
+    padding: 5px 13px;
+    color: #A8A29E;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.tab-pill:hover {
+    color: #F4EFE6;
+    background-color: rgba(255, 250, 240, 0.10);
+}
+button.tab-pill-active {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.24);
+    border: 1px solid rgba(229, 184, 122, 0.65);
+    border-radius: 10px;
+    padding: 5px 13px;
+    color: #FEF3C7;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.lens-section {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #E5B87A;
+}
+button.app-tile {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.05);
+    border: 1px solid rgba(255, 248, 235, 0.10);
+    border-radius: 15px;
+    padding: 11px 8px;
+    color: #F4EFE6;
+}
+button.app-tile:hover {
+    background-color: rgba(229, 184, 122, 0.18);
+    border-color: rgba(229, 184, 122, 0.50);
+}
+button.app-tile-selected {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.24);
+    border: 1px solid rgba(229, 184, 122, 0.78);
+    border-radius: 15px;
+    padding: 11px 8px;
+    color: #FEF3C7;
+}
+button.skill-row {
+    background-image: none;
+    background-color: rgba(94, 234, 212, 0.065);
+    border: 1px solid rgba(94, 234, 212, 0.18);
+    border-radius: 13px;
+    padding: 9px 13px;
+    color: #F4EFE6;
+}
+button.skill-row:hover {
+    background-color: rgba(94, 234, 212, 0.18);
+    border-color: rgba(94, 234, 212, 0.55);
+}
+button.skill-row-selected {
+    background-image: none;
+    background-color: rgba(94, 234, 212, 0.22);
+    border: 1px solid rgba(94, 234, 212, 0.78);
+    border-radius: 13px;
+    padding: 9px 13px;
+    color: #CCFBF1;
+}
+.tile-lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #FAF6F0;
+}
+.tile-key {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9.5px;
+    color: #A8A29E;
+}
+.skill-desc {
+    font-size: 10.5px;
+    color: #A8A29E;
+}
+.keycap {
+    background-color: rgba(255, 250, 240, 0.08);
+    border: 1px solid rgba(255, 248, 235, 0.18);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: #E5B87A;
+}
+.footer-txt {
+    font-size: 10.5px;
+    color: #A8A29E;
+}
+"""
+
+
+def draw_lens_glass(cr, width, height):
+    cr.set_operator(cairo.OPERATOR_SOURCE)
+    cr.set_source_rgba(0, 0, 0, 0)
+    cr.paint()
+    cr.set_operator(cairo.OPERATOR_OVER)
+
+    x, y, w, h, r = 1.5, 1.5, width - 3.0, height - 3.0, 18.0
+
+    def path():
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    grad = cairo.LinearGradient(0, 0, 0, height)
+    grad.add_color_stop_rgba(0.0, 0.085, 0.09, 0.11, 0.82)
+    grad.add_color_stop_rgba(1.0, 0.045, 0.048, 0.062, 0.80)
+    path()
+    cr.set_source(grad)
+    cr.fill()
+
+    rim = cairo.LinearGradient(0, 0, 0, height)
+    rim.add_color_stop_rgba(0.0, 1.0, 0.96, 0.88, 0.32)
+    rim.add_color_stop_rgba(0.4, 0.90, 0.72, 0.48, 0.18)
+    rim.add_color_stop_rgba(1.0, 0.85, 0.88, 0.95, 0.12)
+    path()
+    cr.set_source(rim)
+    cr.set_line_width(1.25)
+    cr.stroke()
+
+
+def load_desktop_apps():
+    apps = []
+    seen = set()
+    for d in APP_DIRS:
+        if not os.path.isdir(d):
+            continue
+        for fname in sorted(os.listdir(d)):
+            if not fname.endswith(".desktop"):
+                continue
+            stem = fname[:-8]
+            if stem in ("vitro-launcher", "picom", "tint2", "tint2conf", "obconf", "lxterminal", "vitro-welcome", "vitro-settings", "pcmanfm", "pcmanfm-desktop-pref"):
+                continue
+            fpath = os.path.join(d, fname)
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(fpath, encoding="utf-8")
+                if "Desktop Entry" not in cp:
+                    continue
+                sec = cp["Desktop Entry"]
+                if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                    continue
+                if sec.get("Type", "") != "Application":
+                    continue
+                raw_name = sec.get("Name[ru]") or sec.get("Name")
+                exec_cmd = sec.get("Exec", "")
+                icon = sec.get("Icon", "application-x-executable")
+                if not raw_name or not exec_cmd:
+                    continue
+                if stem in FRIENDLY_APPS:
+                    name, shortcut, prio = FRIENDLY_APPS[stem]
+                else:
+                    name, shortcut, prio = raw_name[:16], "", 99
+                if name in seen:
+                    continue
+                seen.add(name)
+                clean_cmd = " ".join(p for p in shlex.split(exec_cmd) if not p.startswith("%"))
+                apps.append({
+                    "name": name,
+                    "raw": raw_name.lower(),
+                    "exec": clean_cmd,
+                    "icon": icon,
+                    "shortcut": shortcut,
+                    "prio": prio,
+                    "stem": stem,
+                })
+            except Exception:
+                continue
+    apps.sort(key=lambda a: (a["prio"], a["name"].lower()))
+    return apps
+
+
+def load_skills():
+    if not os.path.exists(SKILL_REG):
+        return []
+    try:
+        return json.load(open(SKILL_REG, encoding="utf-8")).get("skills", [])
+    except Exception:
+        return []
+
+
+def make_icon(icon_name, size=38):
+    theme = Gtk.IconTheme.get_default()
+    for c in (icon_name, icon_name.split(".")[0], "application-x-executable"):
+        if os.path.isabs(c) and os.path.exists(c):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(c, size, size, True)
+                return Gtk.Image.new_from_pixbuf(pb)
+            except Exception:
+                pass
+        try:
+            pb = theme.load_icon(c, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            if pb:
+                return Gtk.Image.new_from_pixbuf(pb)
+        except Exception:
+            continue
+    return Gtk.Label(label="◆")
+
+
+class VitroCommandLens(Gtk.Window):
+    TABS = [("all", "Всё"), ("apps", "Программы"), ("skills", "Навыки (8)"), ("mcp", "MCP-инструменты")]
+
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_wmclass("Vitro-lens", "Vitro-lens")
+        self.get_style_context().add_class("vitro-lens")
+        self.set_decorated(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_default_size(760, 560)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(LENS_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.apps = load_desktop_apps()
+        self.skills = load_skills()
+        self.active_tab = "all"
+        self.selected_idx = 0
+        self.actions = []
+        self.tab_btns = {}
+
+        self.connect("draw", lambda w, cr: (draw_lens_glass(cr, w.get_allocation().width, w.get_allocation().height), False)[1])
+        self.connect("key-press-event", self.on_key)
+        self.connect("focus-out-event", lambda _w, _e: self.quit_clean())
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(20)
+        root.set_margin_bottom(16)
+        root.set_margin_start(22)
+        root.set_margin_end(22)
+        self.add(root)
+
+        self.entry = Gtk.Entry()
+        self.entry.set_placeholder_text("❖  Найти программу, навык или MCP-команду...")
+        self.entry.get_style_context().add_class("lens-search")
+        self.entry.connect("changed", self.on_search_changed)
+        self.entry.connect("activate", lambda _e: self.run_selected())
+        root.pack_start(self.entry, False, False, 0)
+
+        # Segmented Filter Tabs
+        trow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for tid, tlabel in self.TABS:
+            b = Gtk.Button(label=tlabel)
+            b.connect("clicked", lambda _w, t=tid: self.set_tab(t))
+            self.tab_btns[tid] = b
+            trow.pack_start(b, False, False, 0)
+        self.count_lbl = Gtk.Label(label="")
+        self.count_lbl.get_style_context().add_class("footer-txt")
+        trow.pack_end(self.count_lbl, False, False, 0)
+        root.pack_start(trow, False, False, 0)
+
+        self.content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.pack_start(self.content_box, True, True, 0)
+
+        # Structured Keycap Footer
+        foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for k, desc in [("Enter", "Запустить"), ("↑↓", "Выбор"), ("Tab", "Раздел"), ("Esc", "Закрыть")]:
+            kl = Gtk.Label(label=k)
+            kl.get_style_context().add_class("keycap")
+            dl = Gtk.Label(label=desc)
+            dl.get_style_context().add_class("footer-txt")
+            foot.pack_start(kl, False, False, 0)
+            foot.pack_start(dl, False, False, 4)
+        root.pack_end(foot, False, False, 0)
+
+        self.update_tab_styles()
+        self.rebuild_results()
+
+    def update_tab_styles(self):
+        for tid, b in self.tab_btns.items():
+            ctx = b.get_style_context()
+            ctx.remove_class("tab-pill")
+            ctx.remove_class("tab-pill-active")
+            ctx.add_class("tab-pill-active" if tid == self.active_tab else "tab-pill")
+
+    def set_tab(self, tid):
+        self.active_tab = tid
+        self.selected_idx = 0
+        self.update_tab_styles()
+        self.rebuild_results()
+        self.entry.grab_focus()
+
+    def on_search_changed(self, _e):
+        self.selected_idx = 0
+        self.rebuild_results()
+
+    def rebuild_results(self):
+        for ch in self.content_box.get_children():
+            self.content_box.remove(ch)
+        self.actions = []
+        q = self.entry.get_text().strip().lower()
+
+        show_apps = self.active_tab in ("all", "apps")
+        show_skills = self.active_tab in ("all", "skills")
+        show_mcp = self.active_tab in ("mcp",)
+
+        matched_apps = [
+            a for a in self.apps
+            if not q or q in a["name"].lower() or q in a["raw"] or q in a["stem"].lower()
+        ][: (8 if self.active_tab == "all" else 12)] if show_apps else []
+
+        matched_skills = [
+            s for s in self.skills
+            if not q or q in s["name"].lower() or q in s["description"].lower() or any(q in k for k in s.get("keywords", []))
+        ][: (4 if self.active_tab == "all" else 8)] if show_skills else []
+
+        matched_mcp = [
+            m for m in MCP_QUICK_ACTIONS
+            if not q or q in m["name"].lower() or q in m["desc"].lower() or q in m["id"]
+        ] if show_mcp else []
+
+        total = len(matched_apps) + len(matched_skills) + len(matched_mcp)
+        if total > 0:
+            self.selected_idx = self.selected_idx % total
+        else:
+            self.selected_idx = 0
+        self.count_lbl.set_text(f"Найдено: {total}")
+
+        item_cursor = 0
+
+        if matched_apps:
+            hdr = Gtk.Label(label="ПРИЛОЖЕНИЯ")
+            hdr.set_xalign(0)
+            hdr.get_style_context().add_class("lens-section")
+            self.content_box.pack_start(hdr, False, False, 0)
+
+            grid = Gtk.Grid(column_spacing=10, row_spacing=10)
+            grid.set_column_homogeneous(True)
+            for idx, app in enumerate(matched_apps):
+                is_sel = (item_cursor == self.selected_idx)
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("app-tile-selected" if is_sel else "app-tile")
+                vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+                vb.set_halign(Gtk.Align.CENTER)
+                vb.pack_start(make_icon(app["icon"], 36), False, False, 0)
+                lbl = Gtk.Label(label=app["name"])
+                lbl.get_style_context().add_class("tile-lbl")
+                vb.pack_start(lbl, False, False, 0)
+                if app["shortcut"]:
+                    kl = Gtk.Label(label=app["shortcut"])
+                    kl.get_style_context().add_class("tile-key")
+                    vb.pack_start(kl, False, False, 0)
+                btn.add(vb)
+                act = lambda cmd=app["exec"]: self.launch_cmd(cmd)
+                self.actions.append(act)
+                btn.connect("clicked", lambda _w, a=act: a())
+                grid.attach(btn, idx % 4, idx // 4, 1, 1)
+                item_cursor += 1
+            self.content_box.pack_start(grid, False, False, 0)
+
+        if matched_skills:
+            hdr = Gtk.Label(label="НАВЫКИ VITRO ОС")
+            hdr.set_xalign(0)
+            hdr.get_style_context().add_class("lens-section")
+            self.content_box.pack_start(hdr, False, False, 0)
+
+            sgrid = Gtk.Grid(column_spacing=10, row_spacing=8)
+            sgrid.set_column_homogeneous(True)
+            for idx, sk in enumerate(matched_skills):
+                is_sel = (item_cursor == self.selected_idx)
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("skill-row-selected" if is_sel else "skill-row")
+                vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                t = Gtk.Label(label=f"{sk['icon']}  {sk['name']}")
+                t.set_xalign(0)
+                d = Gtk.Label(label=sk["description"])
+                d.set_xalign(0)
+                d.set_ellipsize(3)
+                d.set_max_width_chars(40)
+                d.get_style_context().add_class("skill-desc")
+                vb.pack_start(t, False, False, 0)
+                vb.pack_start(d, False, False, 0)
+                btn.add(vb)
+                act = lambda sid=sk["id"]: self.launch_skill(sid)
+                self.actions.append(act)
+                btn.connect("clicked", lambda _w, a=act: a())
+                sgrid.attach(btn, idx % 2, idx // 2, 1, 1)
+                item_cursor += 1
+            self.content_box.pack_start(sgrid, False, False, 0)
+
+        if matched_mcp:
+            hdr = Gtk.Label(label="ПРЯМЫЕ ВЫЗОВЫ MCP (JSON-RPC 2.0)")
+            hdr.set_xalign(0)
+            hdr.get_style_context().add_class("lens-section")
+            self.content_box.pack_start(hdr, False, False, 0)
+
+            mgrid = Gtk.Grid(column_spacing=10, row_spacing=8)
+            mgrid.set_column_homogeneous(True)
+            for idx, m in enumerate(matched_mcp):
+                is_sel = (item_cursor == self.selected_idx)
+                btn = Gtk.Button()
+                btn.get_style_context().add_class("skill-row-selected" if is_sel else "skill-row")
+                vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                t = Gtk.Label(label=f"{m['icon']}  {m['name']}")
+                t.set_xalign(0)
+                d = Gtk.Label(label=m["desc"])
+                d.set_xalign(0)
+                d.get_style_context().add_class("skill-desc")
+                vb.pack_start(t, False, False, 0)
+                vb.pack_start(d, False, False, 0)
+                btn.add(vb)
+                act = lambda tool=m["id"], a=m["args"]: self.launch_mcp(tool, a)
+                self.actions.append(act)
+                btn.connect("clicked", lambda _w, fn=act: fn())
+                mgrid.attach(btn, idx % 2, idx // 2, 1, 1)
+                item_cursor += 1
+            self.content_box.pack_start(mgrid, False, False, 0)
+
+        self.show_all()
+
+    def launch_cmd(self, cmd):
+        subprocess.Popen(cmd, shell=True)
+        self.quit_clean()
+
+    def launch_skill(self, sid):
+        subprocess.Popen(["/usr/local/bin/vitro-skill", "run", sid])
+        self.quit_clean()
+
+    def launch_mcp(self, tool, args):
+        req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}})
+        subprocess.Popen(
+            ["sh", "-c", f"printf '%s\\n' {shlex.quote(req)} | /usr/local/bin/vitro-mcp-server >/dev/null && notify-send 'MCP выполнен' {shlex.quote(tool)}"]
+        )
+        self.quit_clean()
+
+    def run_selected(self):
+        if self.actions and 0 <= self.selected_idx < len(self.actions):
+            self.actions[self.selected_idx]()
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            self.quit_clean()
+            return True
+        if ev.keyval == Gdk.KEY_Tab:
+            ids = [t[0] for t in self.TABS]
+            nxt = ids[(ids.index(self.active_tab) + 1) % len(ids)]
+            self.set_tab(nxt)
+            return True
+        if ev.keyval in (Gdk.KEY_Down, Gdk.KEY_Right) and self.actions:
+            self.selected_idx = (self.selected_idx + 1) % len(self.actions)
+            self.rebuild_results()
+            return True
+        if ev.keyval in (Gdk.KEY_Up, Gdk.KEY_Left) and self.actions:
+            self.selected_idx = (self.selected_idx - 1) % len(self.actions)
+            self.rebuild_results()
+            return True
+        return False
+
+    def quit_clean(self):
+        try:
+            if os.path.exists(LOCK_PID):
+                os.remove(LOCK_PID)
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    if os.path.exists(LOCK_PID):
+        try:
+            pid = int(open(LOCK_PID).read().strip())
+            os.kill(pid, 15)
+            os.remove(LOCK_PID)
+            sys.exit(0)
+        except Exception:
+            pass
+    with open(LOCK_PID, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    if "--windows" in sys.argv:
+        subprocess.Popen(["rofi", "-show", "window", "-theme", os.path.expanduser("~/.config/rofi/vitro-power.rasi")])
+        try:
+            os.remove(LOCK_PID)
+        except Exception:
+            pass
+        sys.exit(0)
+
+    win = VitroCommandLens()
+    win.show_all()
+    win.entry.grab_focus()
+    Gtk.main()

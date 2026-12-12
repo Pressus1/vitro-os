@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Файлы Vitro
+Name[en]=Vitro Files
+Comment=Нативный стеклянный файловый менеджер на Rust
+Exec=/usr/local/bin/vitro-files %f
+Icon=system-file-manager
+Categories=System;FileTools;FileManager;
+Terminal=false
+MimeType=inode/directory;

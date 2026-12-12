@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""
+VitroOS 2.1 — Bespoke Cairo Horizontal Glass Power Overlay (vitro-power)
+Replaces stock Rofi power list with 5 sculptural smoked-glass action tiles.
+"""
+
+import math
+import os
+import subprocess
+import sys
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk
+import cairo
+
+LOCK_PID = "/tmp/vitro-power.pid"
+
+CSS = b"""
+window.vitro-power { background-color: transparent; }
+.pwr-title { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #E5B87A; }
+.pwr-sub { font-size: 10.5px; color: #78716C; }
+button.pwr-tile {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.055);
+    border: 1px solid rgba(255, 248, 235, 0.12);
+    border-radius: 16px;
+    padding: 16px 12px;
+    min-width: 108px;
+    color: #F4EFE6;
+}
+button.pwr-tile:hover {
+    background-color: rgba(229, 184, 122, 0.22);
+    border-color: rgba(229, 184, 122, 0.60);
+    color: #FEF3C7;
+}
+button.pwr-danger {
+    background-image: none;
+    background-color: rgba(248, 113, 113, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.36);
+    border-radius: 16px;
+    padding: 16px 12px;
+    min-width: 108px;
+    color: #FECACA;
+}
+button.pwr-danger:hover {
+    background-color: rgba(248, 113, 113, 0.30);
+    border-color: #F87171;
+}
+.tile-ico { font-size: 24px; }
+.tile-name { font-size: 11.5px; font-weight: 600; }
+"""
+
+
+def draw_glass(cr, width, height):
+    cr.set_operator(cairo.OPERATOR_SOURCE)
+    cr.set_source_rgba(0, 0, 0, 0)
+    cr.paint()
+    cr.set_operator(cairo.OPERATOR_OVER)
+    x, y, w, h, r = 1.5, 1.5, width - 3.0, height - 3.0, 18.0
+
+    def path():
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    grad = cairo.LinearGradient(0, 0, 0, height)
+    grad.add_color_stop_rgba(0.0, 0.085, 0.09, 0.11, 0.84)
+    grad.add_color_stop_rgba(1.0, 0.045, 0.048, 0.062, 0.82)
+    path(); cr.set_source(grad); cr.fill()
+
+    rim = cairo.LinearGradient(0, 0, 0, height)
+    rim.add_color_stop_rgba(0.0, 1.0, 0.96, 0.88, 0.30)
+    rim.add_color_stop_rgba(0.5, 0.90, 0.72, 0.48, 0.16)
+    rim.add_color_stop_rgba(1.0, 0.85, 0.88, 0.95, 0.12)
+    path(); cr.set_source(rim); cr.set_line_width(1.25); cr.stroke()
+
+
+class PowerOverlay(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_wmclass("Vitro-power", "Vitro-power")
+        self.get_style_context().add_class("vitro-power")
+        self.set_decorated(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.connect("draw", lambda w, cr: (draw_glass(cr, w.get_allocation().width, w.get_allocation().height), False)[1])
+        self.connect("key-press-event", lambda _w, ev: self.quit_clean() if ev.keyval == Gdk.KEY_Escape else False)
+        self.connect("focus-out-event", lambda _w, _e: self.quit_clean())
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(20); root.set_margin_bottom(18); root.set_margin_start(22); root.set_margin_end(22)
+        self.add(root)
+
+        hdr = Gtk.Label(label="ПИТАНИЕ И СЕАНС  ·  VITRO OS 2.1")
+        hdr.get_style_context().add_class("pwr-title")
+        root.pack_start(hdr, False, False, 0)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions = [
+            ("⏻", "Выключить", ["systemctl", "poweroff"], True),
+            ("↻", "Перезагрузка", ["systemctl", "reboot"], False),
+            ("🔒", "Блокировка", ["/usr/local/bin/vitro-lock"], False),
+            ("⏾", "Сон", ["systemctl", "suspend"], False),
+            ("↪", "Выйти", ["openbox", "--exit"], False),
+        ]
+        for ico, name, cmd, danger in actions:
+            b = Gtk.Button()
+            b.get_style_context().add_class("pwr-danger" if danger else "pwr-tile")
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            l1 = Gtk.Label(label=ico); l1.get_style_context().add_class("tile-ico")
+            l2 = Gtk.Label(label=name); l2.get_style_context().add_class("tile-name")
+            vb.pack_start(l1, False, False, 0); vb.pack_start(l2, False, False, 0)
+            b.add(vb)
+            b.connect("clicked", lambda _w, c=cmd: (subprocess.Popen(c), self.quit_clean()))
+            row.pack_start(b, True, True, 0)
+        root.pack_start(row, False, False, 0)
+
+        sub = Gtk.Label(label="Нажмите Esc для отмены")
+        sub.get_style_context().add_class("pwr-sub")
+        root.pack_start(sub, False, False, 0)
+
+    def quit_clean(self):
+        try:
+            if os.path.exists(LOCK_PID):
+                os.remove(LOCK_PID)
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    if os.path.exists(LOCK_PID):
+        try:
+            os.kill(int(open(LOCK_PID).read().strip()), 15)
+            os.remove(LOCK_PID)
+            sys.exit(0)
+        except Exception:
+            pass
+    open(LOCK_PID, "w").write(str(os.getpid()))
+    w = PowerOverlay()
+    w.show_all()
+    Gtk.main()

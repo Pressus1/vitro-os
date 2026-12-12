@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Студия Vitro 2.0
+Name[en]=Vitro Studio 2.0
+Comment=Пространственное стекло, сцены обоев, навыки, MCP-сервер и ОЗУ
+Exec=/usr/local/bin/vitro-studio
+Icon=preferences-system
+Categories=Settings;System;
+Terminal=false

@@ -1,0 +1,58 @@
+#!/bin/sh
+# VitroOS 1.0 — Zero-Idle-RAM Glass Network / Wi-Fi Manager (nmcli + rofi)
+THEME="$HOME/.config/rofi/vitro-power.rasi"
+
+case "${1:-status}" in
+    status)
+        if ! command -v nmcli >/dev/null 2>&1; then
+            echo "Сеть"
+            exit 0
+        fi
+        ACTIVE=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -n1)
+        if [ -z "$ACTIVE" ]; then
+            echo "Нет сети"
+        else
+            TYPE=$(echo "$ACTIVE" | cut -d: -f1)
+            NAME=$(echo "$ACTIVE" | cut -d: -f3)
+            if [ "$TYPE" = "wifi" ]; then
+                echo "Wi-Fi: ${NAME}"
+            else
+                echo "Сеть: LAN"
+            fi
+        fi
+        ;;
+    menu)
+        if ! command -v nmcli >/dev/null 2>&1; then
+            notify-send "Сеть" "NetworkManager не запущен"
+            exit 0
+        fi
+        LIST=$(nmcli -t -f SSID,SIGNAL,SECURITY dev wifi list --rescan auto 2>/dev/null | \
+            awk -F: '$1 != "" {printf "📶  %s  (%s%%)  %s\n", $1, $2, $3}' | head -n 12)
+        MENU=$(printf "⚙  Настройки соединений (GUI)\n↻  Обновить список Wi-Fi\n%s" "$LIST")
+        CHOICE=$(printf "%s\n" "$MENU" | rofi -dmenu -i -p "Сеть" -theme "$THEME")
+        [ -z "$CHOICE" ] && exit 0
+        case "$CHOICE" in
+            *"Настройки соединений"*)
+                nm-connection-editor &
+                ;;
+            *"Обновить список"*)
+                nmcli dev wifi rescan 2>/dev/null || true
+                exec "$0" menu
+                ;;
+            *)
+                SSID=$(echo "$CHOICE" | sed 's/^📶  //; s/  ([0-9]*%).*$//')
+                if nmcli dev wifi connect "$SSID" 2>/dev/null; then
+                    notify-send "Wi-Fi подключён" "$SSID"
+                else
+                    PASS=$(rofi -dmenu -password -p "Пароль для $SSID" -theme "$THEME")
+                    [ -z "$PASS" ] && exit 0
+                    if nmcli dev wifi connect "$SSID" password "$PASS" 2>/dev/null; then
+                        notify-send "Wi-Fi подключён" "$SSID"
+                    else
+                        notify-send -u critical "Ошибка Wi-Fi" "Не удалось подключиться к $SSID"
+                    fi
+                fi
+                ;;
+        esac
+        ;;
+esac

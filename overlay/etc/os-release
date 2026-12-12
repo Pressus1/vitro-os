@@ -1,0 +1,8 @@
+PRETTY_NAME="VitroOS 2.2 (Spatial Glass + Rust Files)"
+NAME="VitroOS"
+VERSION_ID="2.2"
+VERSION="2.2 (Spatial Glass + Rust Files)"
+ID=vitroos
+ID_LIKE=debian
+HOME_URL="https://debian.org"
+ANSI_COLOR="1;33"

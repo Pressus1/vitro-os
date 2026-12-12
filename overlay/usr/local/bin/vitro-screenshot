@@ -1,0 +1,20 @@
+#!/bin/sh
+# VitroOS 1.0 — Instant Screenshot + Clipboard + Glass Notification
+DIR="$HOME/Изображения/Скриншоты"
+mkdir -p "$DIR"
+FILE="$DIR/VitroOS_$(date +%Y-%m-%d_%H-%M-%S).png"
+
+case "${1:-full}" in
+    area)
+        scrot -s -f "$FILE" || exit 0
+        ;;
+    *)
+        scrot "$FILE" || exit 0
+        ;;
+esac
+
+if command -v xclip >/dev/null 2>&1 && [ -f "$FILE" ]; then
+    xclip -selection clipboard -t image/png -i "$FILE" 2>/dev/null || true
+fi
+
+notify-send -u normal "Скриншот сохранён" "$(basename "$FILE") (скопировано в буфер)"

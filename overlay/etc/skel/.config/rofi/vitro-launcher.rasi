@@ -1,0 +1,92 @@
+/* VitroOS 1.0 — Frosted Glass Application Launcher Theme */
+* {
+    bg-glass:       rgba(11, 18, 32, 0.74);
+    bg-card:        rgba(255, 255, 255, 0.06);
+    bg-selected:    rgba(56, 189, 248, 0.26);
+    border-glass:   rgba(226, 244, 255, 0.22);
+    border-active:  rgba(125, 211, 252, 0.60);
+    fg-primary:     #F8FAFC;
+    fg-muted:       #94A3B8;
+    accent:         #38BDF8;
+
+    background-color: transparent;
+    text-color:       @fg-primary;
+    margin:           0px;
+    padding:          0px;
+}
+
+window {
+    location:         center;
+    y-offset:         -16px;
+    width:            720px;
+    border:           1px solid;
+    border-color:     @border-glass;
+    border-radius:    18px;
+    background-color: @bg-glass;
+    padding:          22px;
+}
+
+mainbox {
+    spacing: 16px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    spacing:          12px;
+    padding:          12px 16px;
+    border-radius:    12px;
+    border:           1px solid;
+    border-color:     @border-glass;
+    background-color: @bg-card;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    text-color: @accent;
+    font:       "Inter Bold 11";
+}
+
+entry {
+    placeholder:       "Начните вводить название программы...";
+    placeholder-color: @fg-muted;
+    cursor:            text;
+}
+
+listview {
+    columns:      4;
+    lines:        3;
+    cycle:        true;
+    dynamic:      true;
+    layout:       vertical;
+    spacing:      10px;
+    fixed-height: false;
+}
+
+element {
+    orientation:      vertical;
+    padding:          14px 10px;
+    spacing:          10px;
+    border-radius:    14px;
+    border:           1px solid;
+    border-color:     transparent;
+    background-color: @bg-card;
+    cursor:           pointer;
+    children:         [ element-icon, element-text ];
+}
+
+element selected {
+    background-color: @bg-selected;
+    border-color:     @border-active;
+}
+
+element-icon {
+    size:             44px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    font:             "Inter 9.5";
+    text-color:       inherit;
+}

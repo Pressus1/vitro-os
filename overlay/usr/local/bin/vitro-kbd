@@ -1,0 +1,34 @@
+#!/bin/sh
+# VitroOS 1.0 — Keyboard Layout Status & Toggle (RU / EN)
+STATE_FILE="/tmp/vitro-kbd-$USER"
+
+get_layout() {
+    if command -v xkb-switch >/dev/null 2>&1; then
+        xkb-switch | awk -F'(' '{print toupper($1)}' | sed 's/US/EN/'
+        return
+    fi
+    # Use xset LED mask (group 1 = 00000000 -> EN, group 2 = 00001000 -> RU)
+    MASK=$(xset -q 2>/dev/null | awk '/LED mask:/{print $10}')
+    if [ "$MASK" = "00001000" ] || [ "$MASK" = "00001001" ] || [ "$MASK" = "00001002" ] || [ "$MASK" = "00001003" ]; then
+        echo "RU"
+    else
+        echo "EN"
+    fi
+}
+
+case "${1:-status}" in
+    toggle)
+        CUR=$(get_layout)
+        if [ "$CUR" = "EN" ]; then
+            setxkbmap -layout "ru,us" -option "grp:alt_shift_toggle" 2>/dev/null || true
+            # Switch cleanly via xdotool key ISO_Next_Group if available, else keep us,ru
+            setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle" 2>/dev/null || true
+            xdotool key ISO_Next_Group 2>/dev/null || true
+        else
+            setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle" 2>/dev/null || true
+        fi
+        ;;
+    *)
+        get_layout
+        ;;
+esac

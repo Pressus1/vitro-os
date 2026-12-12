@@ -1,0 +1,142 @@
+#-------------------------------------
+# VitroOS 1.0 — Floating Frosted Glass Bottom Dock (Tint2)
+# Shows pinned intuitive apps + active open windows (Windows/macOS style)
+#-------------------------------------
+# Backgrounds
+# Background 1: Dock glass surface
+rounded = 16
+border_width = 1
+border_sides = TBLR
+border_content_tint_weight = 0
+background_content_tint_weight = 0
+background_color = #0B1220 74
+border_color = #E2F4FF 24
+background_color_hover = #0B1220 74
+border_color_hover = #E2F4FF 24
+background_color_pressed = #0B1220 74
+border_color_pressed = #E2F4FF 24
+
+# Background 2: Active open window pill
+rounded = 10
+border_width = 1
+border_sides = TBLR
+border_content_tint_weight = 0
+background_content_tint_weight = 0
+background_color = #38BDF8 28
+border_color = #7DD3FC 45
+background_color_hover = #38BDF8 40
+border_color_hover = #7DD3FC 65
+background_color_pressed = #38BDF8 50
+border_color_pressed = #7DD3FC 80
+
+# Background 3: Inactive open window pill
+rounded = 10
+border_width = 1
+border_sides = TBLR
+border_content_tint_weight = 0
+background_content_tint_weight = 0
+background_color = #FFFFFF 10
+border_color = #FFFFFF 14
+background_color_hover = #FFFFFF 22
+border_color_hover = #FFFFFF 30
+background_color_pressed = #FFFFFF 28
+border_color_pressed = #FFFFFF 35
+
+# Background 4: Tooltip glass
+rounded = 10
+border_width = 1
+border_sides = TBLR
+background_color = #0B1220 92
+border_color = #E2F4FF 28
+
+#-------------------------------------
+# Panel geometry (floating bottom pill)
+panel_items = L:T
+panel_size = 70% 52
+panel_margin = 0 10
+panel_padding = 12 6 10
+panel_background_id = 1
+wm_menu = 1
+panel_dock = 0
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+panel_shrink = 1
+autohide = 0
+strut_policy = follow_size
+panel_window_name = Tint2
+disable_transparency = 0
+mouse_effects = 1
+font_shadow = 0
+mouse_hover_icon_asb = 100 0 18
+mouse_pressed_icon_asb = 100 0 -5
+
+#-------------------------------------
+# Separator
+separator = new
+separator_background_id = 0
+separator_color = #FFFFFF 22
+separator_style = line
+separator_size = 1
+separator_padding = 8 10
+
+#-------------------------------------
+# Taskbar (open windows)
+taskbar_mode = single_desktop
+taskbar_hide_if_empty = 0
+taskbar_padding = 4 2 6
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_distribute_size = 0
+taskbar_sort_order = none
+task_align = left
+
+task_text = 1
+task_icon = 1
+task_centered = 0
+urgent_nb_of_blink = 4
+task_maximum_size = 170 38
+task_padding = 10 4 8
+task_font = Inter 9.5
+task_tooltip = 1
+task_thumbnail = 0
+task_font_color = #E2E8F0 95
+task_active_font_color = #FFFFFF 100
+task_iconified_font_color = #94A3B8 80
+task_background_id = 3
+task_active_background_id = 2
+task_urgent_background_id = 2
+task_iconified_background_id = 3
+mouse_left = toggle_iconify
+mouse_middle = close
+mouse_right = shade
+mouse_scroll_up = prev_task
+mouse_scroll_down = next_task
+
+#-------------------------------------
+# Launcher (pinned intuitive apps)
+launcher_padding = 4 2 10
+launcher_background_id = 0
+launcher_icon_background_id = 0
+launcher_icon_size = 34
+launcher_icon_asb = 100 0 0
+launcher_icon_theme_override = 1
+launcher_icon_theme = Papirus-Dark
+startup_notifications = 1
+launcher_tooltip = 1
+launcher_item_app = /usr/share/applications/vitro-launcher.desktop
+launcher_item_app = /usr/share/applications/pcmanfm.desktop
+launcher_item_app = /usr/share/applications/firefox-esr.desktop
+launcher_item_app = /usr/share/applications/xfce4-terminal.desktop
+launcher_item_app = /usr/share/applications/org.xfce.mousepad.desktop
+launcher_item_app = /usr/share/applications/vitro-settings.desktop
+
+#-------------------------------------
+# Tooltip
+tooltip_show_timeout = 0.25
+tooltip_hide_timeout = 0.1
+tooltip_padding = 10 6
+tooltip_background_id = 4
+tooltip_font_color = #F8FAFC 100
+tooltip_font = Inter 9.5

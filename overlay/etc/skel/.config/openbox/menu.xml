@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="VitroOS 2.0">
+    <item label="❖  Командная линза (Super)">
+      <action name="Execute"><command>/usr/local/bin/vitro-lens</command></action>
+    </item>
+    <item label="⚙  Студия Vitro (Стекло · Навыки · MCP)">
+      <action name="Execute"><command>/usr/local/bin/vitro-studio</command></action>
+    </item>
+    <separator/>
+    <item label="Файлы Vitro — Rust (Super+E)">
+      <action name="Execute"><command>/usr/local/bin/vitro-files</command></action>
+    </item>
+    <item label="Браузер Firefox (Super+B)">
+      <action name="Execute"><command>firefox-esr</command></action>
+    </item>
+    <item label="Терминал (Super+T)">
+      <action name="Execute"><command>xfce4-terminal</command></action>
+    </item>
+    <item label="Редактор заметок">
+      <action name="Execute"><command>mousepad</command></action>
+    </item>
+    <separator/>
+    <item label="⚡ Навык: Турбо-ОЗУ">
+      <action name="Execute"><command>/usr/local/bin/vitro-skill run ram-boost</command></action>
+    </item>
+    <item label="◈ Навык: Сменить сцену обоев (Super+S)">
+      <action name="Execute"><command>/usr/local/bin/vitro-skill run scene-switch</command></action>
+    </item>
+    <item label="✦ Навык: Переключить стекло">
+      <action name="Execute"><command>/usr/local/bin/vitro-skill run glass-studio</command></action>
+    </item>
+    <item label="⎙ Скриншот экрана (Print)">
+      <action name="Execute"><command>/usr/local/bin/vitro-screenshot full</command></action>
+    </item>
+    <separator/>
+    <item label="⏻ Питание и блокировка">
+      <action name="Execute"><command>/usr/local/bin/vitro-power</command></action>
+    </item>
+  </menu>
+</openbox_menu>

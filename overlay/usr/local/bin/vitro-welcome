@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""VitroOS 1.0 — Интуитивное приветствие (First-boot Welcome Card)"""
+
+import os
+import sys
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+HOME = os.path.expanduser("~")
+FLAG = os.path.join(HOME, ".config/vitro-no-welcome")
+
+CSS = b"""
+window {
+    background-color: #0B1220;
+    color: #F1F5F9;
+}
+.hero {
+    font-size: 22px;
+    font-weight: 700;
+    color: #F8FAFC;
+}
+.badge {
+    background-color: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(125, 211, 252, 0.40);
+    border-radius: 99px;
+    padding: 4px 12px;
+    color: #7DD3FC;
+    font-weight: 600;
+}
+.card {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(226, 244, 255, 0.14);
+    border-radius: 14px;
+    padding: 14px;
+}
+button.act {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(226, 244, 255, 0.16);
+    border-radius: 10px;
+    padding: 9px 14px;
+    color: #F8FAFC;
+}
+button.act:hover {
+    background-color: rgba(56, 189, 248, 0.28);
+    border-color: #7DD3FC;
+}
+button.primary {
+    background-color: #0284C7;
+    border: 1px solid #38BDF8;
+    border-radius: 10px;
+    padding: 9px 18px;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+"""
+
+
+def read_ram_mb():
+    info = {}
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2:
+                info[p[0].rstrip(":")] = int(p[1])
+    return (info.get("MemTotal", 0) - info.get("MemAvailable", 0)) // 1024
+
+
+class WelcomeWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Добро пожаловать в VitroOS 1.0")
+        self.set_wmclass("Vitro-welcome", "Vitro-welcome")
+        self.set_default_size(540, 390)
+        self.set_resizable(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(20)
+        root.set_margin_bottom(18)
+        root.set_margin_start(22)
+        root.set_margin_end(22)
+        self.add(root)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hero = Gtk.Label(label="◈  Добро пожаловать в VitroOS")
+        hero.set_xalign(0)
+        hero.get_style_context().add_class("hero")
+        badge = Gtk.Label(label=f"ОЗУ сейчас: {read_ram_mb()} МБ")
+        badge.get_style_context().add_class("badge")
+        top.pack_start(hero, True, True, 0)
+        top.pack_end(badge, False, False, 0)
+        root.pack_start(top, False, False, 0)
+
+        desc = Gtk.Label(
+            label="Минималистичный Linux со стеклянным интерфейсом на базе Debian 12.\n"
+                  "Всё готово к работе — нажмите Super (Win) или кнопку «Меню» сверху."
+        )
+        desc.set_xalign(0)
+        root.pack_start(desc, False, False, 0)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.get_style_context().add_class("card")
+        keys = Gtk.Label(
+            label=(
+                "Быстрые клавиши:\n"
+                "  •  Super (Win)  —  Стеклянное меню приложений\n"
+                "  •  Alt+Shift  или  Super+Пробел  —  Раскладка RU / EN\n"
+                "  •  Super+E  —  Файлы    |    Super+B  —  Браузер    |    Super+T  —  Терминал\n"
+                "  •  Super+← / →  —  Разделить окна пополам    |    Print  —  Скриншот"
+            )
+        )
+        keys.set_xalign(0)
+        card.pack_start(keys, False, False, 0)
+        root.pack_start(card, False, False, 0)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for lbl, cmd in [
+            ("Настройки стекла", ["/usr/local/bin/vitro-settings"]),
+            ("Wi-Fi / Сеть", ["/usr/local/bin/vitro-wifi", "menu"]),
+            ("Браузер", ["firefox-esr"]),
+        ]:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("act")
+            b.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+            row.pack_start(b, True, True, 0)
+        root.pack_start(row, False, False, 0)
+
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.chk = Gtk.CheckButton(label="Показывать при запуске")
+        self.chk.set_active(not os.path.exists(FLAG))
+        self.chk.connect("toggled", self.on_toggle)
+        close_btn = Gtk.Button(label="Начать работу")
+        close_btn.get_style_context().add_class("primary")
+        close_btn.connect("clicked", lambda _w: self.close())
+        bottom.pack_start(self.chk, True, True, 0)
+        bottom.pack_end(close_btn, False, False, 0)
+        root.pack_end(bottom, False, False, 0)
+
+    def on_toggle(self, widget):
+        if widget.get_active():
+            if os.path.exists(FLAG):
+                os.remove(FLAG)
+        else:
+            os.makedirs(os.path.dirname(FLAG), exist_ok=True)
+            open(FLAG, "w", encoding="utf-8").close()
+
+
+if __name__ == "__main__":
+    if "--force" not in sys.argv and os.path.exists(FLAG):
+        sys.exit(0)
+    win = WelcomeWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()

@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""VitroOS 2.0 — Native Modular Skills Engine (vitro-skill)"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+SYS_REG = "/etc/vitro/skills/registry.json"
+USER_REG = os.path.join(HOME, ".config/vitro/skills/registry.json")
+PICOM_CONF = os.path.join(HOME, ".config/picom/picom.conf")
+MODE_FILE = os.path.join(HOME, ".config/vitro-glass-mode")
+WALL_FILE = os.path.join(HOME, ".config/vitro-wallpaper")
+WALL_DIR = "/usr/share/backgrounds/vitro"
+
+
+def notify(title, body):
+    subprocess.Popen(["notify-send", "-u", "normal", title, body])
+
+
+def load_skills():
+    skills = []
+    for path in (SYS_REG, USER_REG):
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    skills.extend(data.get("skills", []))
+            except Exception:
+                pass
+    return skills
+
+
+def mem_used_mb():
+    info = {}
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2:
+                info[p[0].rstrip(":")] = int(p[1])
+    return max(0, (info.get("MemTotal", 0) - info.get("MemAvailable", 0)) // 1024)
+
+
+def apply_glass(mode, strength=None):
+    os.makedirs(os.path.dirname(MODE_FILE), exist_ok=True)
+    with open(MODE_FILE, "w", encoding="utf-8") as f:
+        f.write(mode)
+    if strength is not None and os.path.exists(PICOM_CONF):
+        with open(PICOM_CONF, "r", encoding="utf-8") as f:
+            txt = f.read()
+        txt = re.sub(r"strength\s*=\s*\d+;", f"strength = {strength};", txt)
+        with open(PICOM_CONF, "w", encoding="utf-8") as f:
+            f.write(txt)
+    subprocess.Popen(["/usr/local/bin/vitro-picom-start"])
+
+
+def run_skill(skill_id):
+    if skill_id == "ram-boost":
+        before = mem_used_mb()
+        subprocess.run(["sudo", "-n", "sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"], check=False)
+        after = mem_used_mb()
+        freed = max(0, before - after)
+        msg = f"ОЗУ сейчас: {after} МБ (освобождено ~{freed} МБ)"
+        notify("⚡ Турбо-ОЗУ выполнено", msg)
+        return {"ok": True, "before_mb": before, "after_mb": after, "freed_mb": freed, "message": msg}
+
+    if skill_id == "glass-studio":
+        order = [("standard", 7, "Стандартное стекло"), ("deep", 10, "Глубокое стекло"), ("soft", 4, "Мягкое стекло"), ("lite", None, "Лёгкий режим (без blur)")]
+        cur = open(MODE_FILE).read().strip() if os.path.exists(MODE_FILE) else "standard"
+        idx = next((i for i, x in enumerate(order) if x[0] == cur), 0)
+        nxt_mode, nxt_str, nxt_name = order[(idx + 1) % len(order)]
+        apply_glass(nxt_mode, nxt_str)
+        notify("✦ Стеклянный режим", nxt_name)
+        return {"ok": True, "mode": nxt_mode, "label": nxt_name}
+
+    if skill_id == "scene-switch":
+        walls = sorted(
+            os.path.join(WALL_DIR, f)
+            for f in os.listdir(WALL_DIR)
+            if f.lower().endswith((".jpg", ".jpeg", ".png"))
+        ) if os.path.isdir(WALL_DIR) else []
+        if not walls:
+            return {"ok": False, "error": "Обои не найдены"}
+        cur = open(WALL_FILE).read().strip() if os.path.exists(WALL_FILE) else walls[0]
+        idx = walls.index(cur) if cur in walls else 0
+        nxt = walls[(idx + 1) % len(walls)]
+        os.makedirs(os.path.dirname(WALL_FILE), exist_ok=True)
+        with open(WALL_FILE, "w", encoding="utf-8") as f:
+            f.write(nxt)
+        subprocess.Popen(["feh", "--no-fehbg", "--bg-fill", nxt])
+        name = os.path.splitext(os.path.basename(nxt))[0].replace("vitro-", "").title()
+        notify("◈ Сцена обновлена", f"Активные обои: {name}")
+        return {"ok": True, "wallpaper": nxt, "name": name}
+
+    if skill_id == "focus-mode":
+        paused = subprocess.check_output(["dunstctl", "is-paused"], text=True, stderr=subprocess.DEVNULL).strip() == "true"
+        if paused:
+            subprocess.run(["dunstctl", "set-paused", "false"], check=False)
+            notify("◎ Режим фокуса выключен", "Уведомления снова активны")
+            return {"ok": True, "focus": False}
+        notify("◎ Режим фокуса включён", "Уведомления приостановлены")
+        subprocess.Popen(["sh", "-c", "sleep 2 && dunstctl set-paused true"])
+        return {"ok": True, "focus": True}
+
+    if skill_id == "instant-shot":
+        subprocess.Popen(["/usr/local/bin/vitro-screenshot", "full"])
+        return {"ok": True, "message": "Скриншот выполнен"}
+
+    if skill_id == "wifi-connect":
+        subprocess.Popen(["/usr/local/bin/vitro-wifi", "menu"])
+        return {"ok": True, "message": "Открыто меню Wi-Fi"}
+
+    if skill_id == "mcp-inspector":
+        payload = (
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+            + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}) + "\n"
+        )
+        res = subprocess.run(
+            ["/usr/local/bin/vitro-mcp-server"],
+            input=payload, text=True, capture_output=True, timeout=5
+        )
+        lines = [json.loads(l) for l in res.stdout.splitlines() if l.strip()]
+        tools = lines[1]["result"]["tools"] if len(lines) >= 2 else []
+        msg = f"MCP-сервер отвечает: доступно {len(tools)} инструментов"
+        notify("🔌 Vitro MCP активен", msg)
+        return {"ok": True, "tools_count": len(tools), "message": msg}
+
+    if skill_id == "install-os":
+        subprocess.Popen(["xfce4-terminal", "-e", "sudo /usr/local/bin/vitro-install"])
+        return {"ok": True, "message": "Запущен мастер установки"}
+
+    return {"ok": False, "error": f"Unknown skill: {skill_id}"}
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] == "list":
+        print(json.dumps(load_skills(), ensure_ascii=False, indent=2))
+    elif sys.argv[1] == "run" and len(sys.argv) >= 3:
+        print(json.dumps(run_skill(sys.argv[2]), ensure_ascii=False))
+    else:
+        print("Usage: vitro-skill [list | run <skill-id>]")
+        sys.exit(1)

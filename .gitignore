@@ -1,0 +1,34 @@
+# Secrets & local state
+.env
+.env.*
+!.env.example
+token.txt
+cookie.txt
+settings.local
+config.json
+!config.example.json
+!config.json.example
+*.session
+*.sqlite
+*.db
+*.keystore
+private/
+data/
+Сообщения/
+
+# Build & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+target/
+build/
+dist/
+pkg/
+output/
+*.log
+*.apk
+*.exe
+*.zip
+*.iso

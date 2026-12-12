@@ -1,0 +1,34 @@
+#!/bin/sh
+# VitroOS 1.0 — Smart Frosted Glass Compositor Launcher
+# Tries GLX + dual_kawase blur first; gracefully falls back to xrender if GLX unavailable.
+
+pkill -x picom 2>/dev/null || true
+sleep 0.15
+
+CONF="$HOME/.config/picom/picom.conf"
+MODE_FILE="$HOME/.config/vitro-glass-mode"
+MODE="standard"
+[ -f "$MODE_FILE" ] && MODE="$(cat "$MODE_FILE")"
+
+if [ "$MODE" = "off" ]; then
+    exit 0
+fi
+
+# Test if GLX is available (works on hardware GPUs and Mesa llvmpipe)
+GLX_OK=0
+if command -v glxinfo >/dev/null 2>&1; then
+    if glxinfo -B >/dev/null 2>&1; then
+        GLX_OK=1
+    fi
+fi
+
+if [ "$GLX_OK" -eq 1 ] && [ "$MODE" != "lite" ]; then
+    picom --experimental-backends --config "$CONF" -b >/tmp/vitro-picom.log 2>&1
+    sleep 0.4
+    if pgrep -x picom >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
+
+# Fallback: xrender transparency + rounded corners/shadows (ultra-low CPU/RAM)
+picom --backend xrender --config "$CONF" --no-fading-openclose -b >/tmp/vitro-picom-fallback.log 2>&1 || true

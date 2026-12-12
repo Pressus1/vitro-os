@@ -1,0 +1,69 @@
+{
+  "version": "2.0",
+  "skills": [
+    {
+      "id": "ram-boost",
+      "name": "Турбо-ОЗУ",
+      "icon": "⚡",
+      "category": "Система",
+      "description": "Сбросить файловые кэши и освободить максимум оперативной памяти",
+      "keywords": ["озу", "память", "ram", "boost", "кэш", "очистить"]
+    },
+    {
+      "id": "glass-studio",
+      "name": "Переключить стекло",
+      "icon": "✦",
+      "category": "Вид",
+      "description": "Циклически менять интенсивность матового стекла (Глубокое → Стандарт → Мягкое → Лёгкий)",
+      "keywords": ["стекло", "blur", "размытие", "glass", "эффект"]
+    },
+    {
+      "id": "scene-switch",
+      "name": "Сменить сцену обоев",
+      "icon": "◈",
+      "category": "Вид",
+      "description": "Переключить архитектурную стеклянную сцену (Eclipse / Quartz / Monolith)",
+      "keywords": ["обои", "сцена", "фон", "wallpaper", "eclipse", "quartz", "monolith"]
+    },
+    {
+      "id": "focus-mode",
+      "name": "Режим фокуса",
+      "icon": "◎",
+      "category": "Продуктивность",
+      "description": "Включить или выключить тихий режим уведомлений (Do Not Disturb)",
+      "keywords": ["фокус", "dnd", "тишина", "уведомления", "focus"]
+    },
+    {
+      "id": "instant-shot",
+      "name": "Умный скриншот",
+      "icon": "⎙",
+      "category": "Утилиты",
+      "description": "Сделать снимок экрана, сохранить PNG и скопировать в буфер обмена",
+      "keywords": ["скриншот", "снимок", "экран", "screenshot"]
+    },
+    {
+      "id": "wifi-connect",
+      "name": "Быстрый Wi-Fi",
+      "icon": "📶",
+      "category": "Сеть",
+      "description": "Открыть стеклянное меню выбора Wi-Fi сетей",
+      "keywords": ["wi-fi", "wifi", "сеть", "интернет"]
+    },
+    {
+      "id": "mcp-inspector",
+      "name": "Проверка MCP-сервера",
+      "icon": "⌘",
+      "category": "ИИ и MCP",
+      "description": "Выполнить живую JSON-RPC 2.0 проверку встроенного Vitro MCP-сервера",
+      "keywords": ["mcp", "мсп", "ии", "инструменты", "сервер"]
+    },
+    {
+      "id": "install-os",
+      "name": "Установить VitroOS на диск",
+      "icon": "💿",
+      "category": "Система",
+      "description": "Запустить безопасный мастер установки VitroOS 2.0 на SSD/HDD",
+      "keywords": ["установка", "диск", "install"]
+    }
+  ]
+}

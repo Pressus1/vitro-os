@@ -1,0 +1,13 @@
+#!/bin/sh
+# VitroOS 1.0 — Compact Live RAM Usage for Polybar
+awk '
+/MemTotal:/ {total=$2}
+/MemAvailable:/ {avail=$2}
+END {
+    used_mb = int((total - avail) / 1024);
+    if (used_mb >= 1024) {
+        printf "%.1f ГБ\n", used_mb / 1024;
+    } else {
+        printf "%d МБ\n", used_mb;
+    }
+}' /proc/meminfo

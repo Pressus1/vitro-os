@@ -1,0 +1,44 @@
+#!/bin/sh
+# VitroOS 2.0 — Spatial Glass Autostart (Unified vitro-shell, Ultra-Low RAM)
+
+export LANG=ru_RU.UTF-8
+export LC_ALL=ru_RU.UTF-8
+export LC_TIME=ru_RU.UTF-8
+export NO_AT_BRIDGE=1
+
+# 1. Dual keyboard layout (US + RU, Alt+Shift toggle)
+setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle" &
+
+# 2. Optimal resolution detection
+if command -v xrandr >/dev/null 2>&1; then
+    OUTPUT=$(xrandr --query | awk '/ connected/{print $1; exit}')
+    if [ -n "$OUTPUT" ]; then
+        if xrandr --query | grep -q "1920x1080"; then
+            xrandr --output "$OUTPUT" --mode 1920x1080 2>/dev/null || true
+        elif xrandr --query | grep -q "1366x768"; then
+            xrandr --output "$OUTPUT" --mode 1366x768 2>/dev/null || true
+        elif xrandr --query | grep -q "1280x720"; then
+            xrandr --output "$OUTPUT" --mode 1280x720 2>/dev/null || true
+        fi
+    fi
+fi
+
+# 3. Sculptural Glass Wallpaper (default: Eclipse)
+WALLPAPER_CFG="$HOME/.config/vitro-wallpaper"
+if [ -f "$WALLPAPER_CFG" ] && [ -f "$(cat "$WALLPAPER_CFG")" ]; then
+    feh --no-fehbg --bg-fill "$(cat "$WALLPAPER_CFG")" &
+else
+    feh --no-fehbg --bg-fill /usr/share/backgrounds/vitro/vitro-eclipse.jpg &
+fi
+
+# 4. Optical Glass Compositor (Picom dual_kawase + smart xrender fallback)
+/usr/local/bin/vitro-picom-start &
+
+# 5. Frosted Glass Notifications
+dunst &
+
+# 6. Unified Spatial Glass Shell (Left Spine + Top-Right Telemetry Island + Ambient Desk Card)
+(sleep 0.45 && /usr/local/bin/vitro-shell) &
+
+# 7. Tap Super key alone -> Open Vitro Command Lens (Apps + Skills + MCP)
+xcape -e 'Super_L=Alt_L|F1' &

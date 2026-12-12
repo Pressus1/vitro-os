@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+"""
+VitroOS 2.1 — Unified Spatial Glass Shell (vitro-shell)
+4 cohesive frosted-glass surfaces in one lightweight process:
+  1. Left Vertical Glass Spine (Apps with live running-glow indicator, Workspaces, RU/EN, Power)
+  2. Top-Right Telemetry Glass Island (Cairo RAM Ring, Open Windows, Quick Control Popover toggle, Clock)
+  3. Slide-Down Frosted-Glass Quick Control Panel (Volume slider, Glass/Focus/Scene/Wi-Fi tiles, RAM Boost)
+  4. Collapsible Ambient Bottom-Right Glass Desk Card (Below windows: ZRAM, MCP badge, 6 Skill chips)
+"""
+
+import math
+import os
+import subprocess
+import time
+import locale
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+import cairo
+
+try:
+    locale.setlocale(locale.LC_TIME, "ru_RU.UTF-8")
+except Exception:
+    pass
+
+DAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+MONTHS_RU = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
+
+SHELL_CSS = b"""
+window.vitro-glass {
+    background-color: transparent;
+}
+button.spine-btn {
+    background-image: none;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 6px;
+    min-width: 40px;
+    min-height: 40px;
+    color: #F4EFE6;
+}
+button.spine-btn:hover {
+    background-color: rgba(229, 184, 122, 0.16);
+    border-color: rgba(245, 222, 179, 0.36);
+}
+button.spine-btn-running {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.14);
+    border: 1px solid rgba(229, 184, 122, 0.44);
+    border-radius: 14px;
+    padding: 6px;
+    min-width: 40px;
+    min-height: 40px;
+    color: #FEF3C7;
+}
+button.prism-core {
+    background-image: none;
+    background-color: rgba(229, 184, 122, 0.20);
+    border: 1px solid rgba(229, 184, 122, 0.58);
+    border-radius: 15px;
+    min-width: 42px;
+    min-height: 42px;
+    color: #FDE68A;
+    font-size: 18px;
+    font-weight: 700;
+}
+button.prism-core:hover {
+    background-color: rgba(229, 184, 122, 0.34);
+}
+button.ws-dot {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.16);
+    border: none;
+    border-radius: 99px;
+    min-width: 9px;
+    min-height: 9px;
+    padding: 0;
+}
+button.ws-dot-active {
+    background-image: none;
+    background-color: #E5B87A;
+    border: none;
+    border-radius: 99px;
+    min-width: 9px;
+    min-height: 24px;
+    padding: 0;
+}
+button.kbd-pill {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.08);
+    border: 1px solid rgba(255, 248, 235, 0.16);
+    border-radius: 10px;
+    padding: 4px 2px;
+    min-width: 36px;
+    color: #E5B87A;
+    font-size: 11px;
+    font-weight: 700;
+}
+button.power-btn {
+    background-image: none;
+    background-color: rgba(248, 113, 113, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.34);
+    border-radius: 13px;
+    min-width: 38px;
+    min-height: 36px;
+    color: #FCA5A5;
+    font-size: 15px;
+    font-weight: 700;
+}
+button.island-pill {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    border: 1px solid rgba(255, 248, 235, 0.13);
+    border-radius: 12px;
+    padding: 5px 11px;
+    color: #F4EFE6;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+button.island-pill:hover {
+    background-color: rgba(229, 184, 122, 0.18);
+    border-color: rgba(229, 184, 122, 0.45);
+}
+button.island-accent {
+    background-image: none;
+    background-color: rgba(94, 234, 212, 0.12);
+    border: 1px solid rgba(94, 234, 212, 0.34);
+    border-radius: 12px;
+    padding: 5px 11px;
+    color: #99F6E4;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+button.skill-chip {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    border: 1px solid rgba(255, 248, 235, 0.14);
+    border-radius: 11px;
+    padding: 7px 11px;
+    color: #F4EFE6;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+button.skill-chip:hover {
+    background-color: rgba(229, 184, 122, 0.20);
+    border-color: rgba(229, 184, 122, 0.50);
+    color: #FEF3C7;
+}
+button.mini-toggle {
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    border: 1px solid rgba(255, 248, 235, 0.12);
+    border-radius: 8px;
+    padding: 1px 7px;
+    color: #A8A29E;
+    font-size: 10px;
+}
+.clock-time { font-size: 16px; font-weight: 700; color: #FAF6F0; }
+.clock-date { font-size: 11px; color: #A8A29E; }
+.desk-brand { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; color: #E5B87A; }
+.desk-sub { font-size: 11px; color: #A8A29E; }
+.mcp-badge {
+    background-color: rgba(94, 234, 212, 0.14);
+    border: 1px solid rgba(94, 234, 212, 0.38);
+    border-radius: 99px;
+    padding: 2px 9px;
+    color: #5EEAD4;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.desk-keys { font-size: 10.5px; color: #78716C; }
+scale trough {
+    min-height: 6px;
+    border-radius: 99px;
+    background-color: rgba(255, 250, 240, 0.12);
+}
+scale highlight {
+    min-height: 6px;
+    border-radius: 99px;
+    background-color: #E5B87A;
+}
+scale slider {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: 99px;
+    background-color: #FAF6F0;
+    border: 2px solid #E5B87A;
+}
+"""
+
+
+def draw_rounded_glass(cr, width, height, radius=18.0, alpha=0.74):
+    cr.set_operator(cairo.OPERATOR_SOURCE)
+    cr.set_source_rgba(0, 0, 0, 0)
+    cr.paint()
+    cr.set_operator(cairo.OPERATOR_OVER)
+
+    x, y = 1.0, 1.0
+    w, h = max(2.0, width - 2.0), max(2.0, height - 2.0)
+    r = min(radius, w / 2.0, h / 2.0)
+
+    def path():
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    grad = cairo.LinearGradient(0, 0, 0, height)
+    grad.add_color_stop_rgba(0.0, 0.09, 0.095, 0.115, alpha + 0.05)
+    grad.add_color_stop_rgba(0.5, 0.055, 0.058, 0.072, alpha)
+    grad.add_color_stop_rgba(1.0, 0.04, 0.042, 0.055, alpha + 0.04)
+    path(); cr.set_source(grad); cr.fill()
+
+    sheen = cairo.LinearGradient(0, 0, width * 0.6, height * 0.45)
+    sheen.add_color_stop_rgba(0.0, 1.0, 0.96, 0.88, 0.065)
+    sheen.add_color_stop_rgba(1.0, 1.0, 0.96, 0.88, 0.0)
+    path(); cr.set_source(sheen); cr.fill()
+
+    rim = cairo.LinearGradient(0, 0, 0, height)
+    rim.add_color_stop_rgba(0.0, 1.0, 0.96, 0.88, 0.28)
+    rim.add_color_stop_rgba(0.35, 0.90, 0.76, 0.56, 0.15)
+    rim.add_color_stop_rgba(1.0, 0.85, 0.88, 0.95, 0.10)
+    path(); cr.set_source(rim); cr.set_line_width(1.15); cr.stroke()
+
+
+def get_mem_stats():
+    info = {}
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2:
+                info[p[0].rstrip(":")] = int(p[1])
+    total = max(1, info.get("MemTotal", 1) // 1024)
+    avail = info.get("MemAvailable", 0) // 1024
+    used = max(0, total - avail)
+    sw_total = info.get("SwapTotal", 0) // 1024
+    sw_free = info.get("SwapFree", 0) // 1024
+    return used, total, max(0, sw_total - sw_free), sw_total
+
+
+def get_current_desktop():
+    try:
+        return int(subprocess.check_output(["xdotool", "get_desktop"], text=True, stderr=subprocess.DEVNULL).strip())
+    except Exception:
+        return 0
+
+
+def get_open_window_count():
+    try:
+        out = subprocess.check_output(["xprop", "-root", "_NET_CLIENT_LIST"], text=True, stderr=subprocess.DEVNULL)
+        if "#" in out:
+            ids = [x.strip() for x in out.split("#", 1)[1].split(",") if x.strip().startswith("0x")]
+            return max(0, len(ids) - 3)
+    except Exception:
+        pass
+    return 0
+
+
+def is_proc_running(pattern):
+    try:
+        return subprocess.run(["pgrep", "-f", pattern], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except Exception:
+        return False
+
+
+def load_icon_image(icon_names, size=26):
+    theme = Gtk.IconTheme.get_default()
+    for name in icon_names:
+        try:
+            pb = theme.load_icon(name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            if pb:
+                return Gtk.Image.new_from_pixbuf(pb)
+        except Exception:
+            continue
+    return Gtk.Label(label="◆")
+
+
+class GlassWindow(Gtk.Window):
+    def __init__(self, wm_class, radius=18.0, alpha=0.74):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.radius = radius
+        self.alpha = alpha
+        self.set_wmclass(wm_class, wm_class)
+        self.get_style_context().add_class("vitro-glass")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_app_paintable(True)
+        self.set_resizable(False)
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+        self.connect("draw", lambda w, cr: (draw_rounded_glass(cr, w.get_allocation().width, w.get_allocation().height, self.radius, self.alpha), False)[1])
+
+
+class RamArcGauge(Gtk.DrawingArea):
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(112, 32)
+        self.used_mb = 240
+        self.total_mb = 1024
+        self.connect("draw", self._on_draw)
+
+    def update_mem(self, used_mb, total_mb):
+        self.used_mb = used_mb
+        self.total_mb = max(1, total_mb)
+        self.queue_draw()
+
+    def _on_draw(self, _widget, cr):
+        pct = min(1.0, max(0.03, self.used_mb / self.total_mb))
+        cx, cy, r = 16.0, 16.0, 11.0
+        cr.set_line_width(3.0)
+        cr.set_source_rgba(1.0, 0.96, 0.90, 0.14)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_source_rgba(0.37, 0.92, 0.83, 0.95) if pct < 0.65 else cr.set_source_rgba(0.90, 0.72, 0.48, 0.95)
+        cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + pct * 2 * math.pi)
+        cr.stroke()
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(11.5); cr.set_source_rgba(0.96, 0.94, 0.90, 0.96)
+        cr.move_to(34, 15); cr.show_text(f"{self.used_mb} МБ")
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(9.5); cr.set_source_rgba(0.66, 0.64, 0.62, 0.90)
+        cr.move_to(34, 27); cr.show_text(f"ОЗУ {int(pct * 100)}%")
+        return False
+
+
+class VitroSpatialShell:
+    def __init__(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(SHELL_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        self.geo = monitor.get_geometry()
+
+        self.ws_buttons = []
+        self.app_spine_btns = []
+        self.quick_panel = None
+        self.desk_collapsed = False
+
+        self.build_spine()
+        self.build_island()
+        self.build_desk_card()
+
+        GLib.timeout_add_seconds(2, self.refresh_telemetry)
+        GLib.timeout_add(700, self.refresh_fast)
+        self.refresh_telemetry()
+        self.refresh_fast()
+
+    def build_spine(self):
+        self.spine = GlassWindow("Vitro-spine", radius=18.0, alpha=0.74)
+        self.spine.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.spine.stick(); self.spine.set_keep_above(True)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_margin_top(12); box.set_margin_bottom(12); box.set_margin_start(8); box.set_margin_end(8)
+        self.spine.add(box)
+
+        core = Gtk.Button(label="❖")
+        core.set_tooltip_text("Командная линза Vitro (Super)")
+        core.get_style_context().add_class("prism-core")
+        core.connect("clicked", lambda _w: subprocess.Popen(["/usr/local/bin/vitro-lens"]))
+        box.pack_start(core, False, False, 2)
+
+        sep1 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL); sep1.set_opacity(0.18)
+        box.pack_start(sep1, False, False, 2)
+
+        apps = [
+            (["system-file-manager", "folder"], "Файлы Vitro — Rust (Super+E)", ["/usr/local/bin/vitro-files"], "vitro-files"),
+            (["firefox-esr", "web-browser"], "Браузер (Super+B)", ["firefox-esr"], "firefox-esr"),
+            (["utilities-terminal", "xfce4-terminal"], "Терминал (Super+T)", ["xfce4-terminal"], "xfce4-terminal"),
+            (["accessories-text-editor", "mousepad"], "Заметки", ["mousepad"], "mousepad"),
+            (["preferences-system", "applications-system"], "Студия Vitro 2.1 (Super+I)", ["/usr/local/bin/vitro-studio"], "vitro-studio"),
+        ]
+        for icons, tip, cmd, proc_pat in apps:
+            btn = Gtk.Button()
+            btn.set_tooltip_text(tip)
+            btn.get_style_context().add_class("spine-btn")
+            btn.add(load_icon_image(icons, 26))
+            btn.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+            box.pack_start(btn, False, False, 0)
+            self.app_spine_btns.append((btn, proc_pat))
+
+        sep2 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL); sep2.set_opacity(0.18)
+        box.pack_start(sep2, False, False, 4)
+
+        ws_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        ws_box.set_halign(Gtk.Align.CENTER)
+        for i in range(4):
+            dot = Gtk.Button()
+            dot.set_tooltip_text(f"Пространство {i + 1} (Super+{i + 1})")
+            dot.get_style_context().add_class("ws-dot")
+            dot.connect("clicked", lambda _w, idx=i: subprocess.Popen(["xdotool", "set_desktop", str(idx)]))
+            ws_box.pack_start(dot, False, False, 0)
+            self.ws_buttons.append(dot)
+        box.pack_start(ws_box, False, False, 4)
+
+        sep3 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL); sep3.set_opacity(0.18)
+        box.pack_start(sep3, False, False, 4)
+
+        self.kbd_btn = Gtk.Button(label="EN")
+        self.kbd_btn.set_tooltip_text("Переключить язык (Alt+Shift / Super+Пробел)")
+        self.kbd_btn.get_style_context().add_class("kbd-pill")
+        self.kbd_btn.connect("clicked", lambda _w: subprocess.Popen(["/usr/local/bin/vitro-kbd", "toggle"]))
+        box.pack_start(self.kbd_btn, False, False, 0)
+
+        pwr = Gtk.Button(label="⏻")
+        pwr.set_tooltip_text("Питание и блокировка")
+        pwr.get_style_context().add_class("power-btn")
+        pwr.connect("clicked", lambda _w: subprocess.Popen(["/usr/local/bin/vitro-power"]))
+        box.pack_start(pwr, False, False, 2)
+
+        self.spine.show_all()
+        _, nat = self.spine.get_preferred_size()
+        self.spine.move(self.geo.x + 16, self.geo.y + max(24, (self.geo.height - nat.height) // 2))
+
+    def build_island(self):
+        self.island = GlassWindow("Vitro-island", radius=18.0, alpha=0.74)
+        self.island.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.island.stick(); self.island.set_keep_above(True)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
+        row.set_margin_top(8); row.set_margin_bottom(8); row.set_margin_start(14); row.set_margin_end(14)
+        self.island.add(row)
+
+        ram_ev = Gtk.EventBox()
+        self.ram_gauge = RamArcGauge()
+        ram_ev.add(self.ram_gauge)
+        ram_ev.connect("button-press-event", lambda _w, _e: subprocess.Popen(["xfce4-terminal", "-e", "htop"]))
+        row.pack_start(ram_ev, False, False, 0)
+
+        self.win_btn = Gtk.Button(label="Окна: 0")
+        self.win_btn.get_style_context().add_class("island-pill")
+        self.win_btn.connect("clicked", lambda _w: subprocess.Popen(["/usr/local/bin/vitro-lens", "--windows"]))
+        row.pack_start(self.win_btn, False, False, 0)
+
+        self.net_btn = Gtk.Button(label="Сеть")
+        self.net_btn.get_style_context().add_class("island-accent")
+        self.net_btn.connect("clicked", lambda _w: subprocess.Popen(["/usr/local/bin/vitro-wifi", "menu"]))
+        row.pack_start(self.net_btn, False, False, 0)
+
+        self.ctrl_btn = Gtk.Button(label="≡ Пульт")
+        self.ctrl_btn.set_tooltip_text("Быстрый пульт: громкость, стекло, сцена, фокус")
+        self.ctrl_btn.get_style_context().add_class("island-pill")
+        self.ctrl_btn.connect("clicked", lambda _w: self.toggle_quick_panel())
+        row.pack_start(self.ctrl_btn, False, False, 0)
+
+        clk = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        clk.set_margin_start(4)
+        self.time_lbl = Gtk.Label(label="00:00"); self.time_lbl.set_xalign(1); self.time_lbl.get_style_context().add_class("clock-time")
+        self.date_lbl = Gtk.Label(label="Пт, 11 дек"); self.date_lbl.set_xalign(1); self.date_lbl.get_style_context().add_class("clock-date")
+        clk.pack_start(self.time_lbl, False, False, 0); clk.pack_start(self.date_lbl, False, False, 0)
+        row.pack_start(clk, False, False, 2)
+
+        self.island.show_all()
+        self._position_island()
+
+    def _position_island(self):
+        _, nat = self.island.get_preferred_size()
+        self.island.move(max(100, self.geo.x + self.geo.width - nat.width - 18), self.geo.y + 16)
+
+    def toggle_quick_panel(self):
+        if self.quick_panel is not None:
+            self.quick_panel.destroy()
+            self.quick_panel = None
+            return
+        qp = GlassWindow("Vitro-quickpanel", radius=18.0, alpha=0.80)
+        qp.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+        qp.set_keep_above(True)
+        qp.connect("focus-out-event", lambda _w, _e: self.toggle_quick_panel())
+
+        vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        vb.set_margin_top(14); vb.set_margin_bottom(14); vb.set_margin_start(16); vb.set_margin_end(16)
+        qp.add(vb)
+
+        hdr = Gtk.Label(label="БЫСТРЫЙ ПУЛЬТ VITRO 2.1")
+        hdr.set_xalign(0); hdr.get_style_context().add_class("desk-brand")
+        vb.pack_start(hdr, False, False, 0)
+
+        # Volume slider
+        vrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        vrow.pack_start(Gtk.Label(label="🔊"), False, False, 0)
+        adj = Gtk.Adjustment(value=70, lower=0, upper=100, step_increment=5, page_increment=10)
+        scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=adj)
+        scale.set_draw_value(False); scale.set_size_request(210, -1)
+        scale.connect("value-changed", lambda s: subprocess.Popen(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{int(s.get_value())}%"]))
+        vrow.pack_start(scale, True, True, 0)
+        vb.pack_start(vrow, False, False, 0)
+
+        g = Gtk.Grid(column_spacing=8, row_spacing=8)
+        for idx, (lbl, cmd) in enumerate([
+            ("✦ Стекло", ["/usr/local/bin/vitro-skill", "run", "glass-studio"]),
+            ("◈ Сцена", ["/usr/local/bin/vitro-skill", "run", "scene-switch"]),
+            ("◎ Фокус", ["/usr/local/bin/vitro-skill", "run", "focus-mode"]),
+            ("⚡ Турбо-ОЗУ", ["/usr/local/bin/vitro-skill", "run", "ram-boost"]),
+        ]):
+            b = Gtk.Button(label=lbl); b.get_style_context().add_class("skill-chip"); b.set_hexpand(True)
+            b.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+            g.attach(b, idx % 2, idx // 2, 1, 1)
+        vb.pack_start(g, False, False, 2)
+
+        qp.show_all()
+        _, nat = qp.get_preferred_size()
+        qp.move(self.geo.x + self.geo.width - nat.width - 18, self.geo.y + 72)
+        self.quick_panel = qp
+
+    def build_desk_card(self):
+        self.desk = GlassWindow("Vitro-desk", radius=18.0, alpha=0.68)
+        self.desk.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        self.desk.stick(); self.desk.set_keep_below(True)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14); root.set_margin_bottom(14); root.set_margin_start(16); root.set_margin_end(16)
+        self.desk.add(root)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        brand = Gtk.Label(label="VITRO OS 2.2  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
+        mcp = Gtk.Label(label="● MCP + 8 НАВЫКОВ"); mcp.get_style_context().add_class("mcp-badge")
+        self.col_btn = Gtk.Button(label="−"); self.col_btn.get_style_context().add_class("mini-toggle")
+        self.col_btn.set_tooltip_text("Свернуть / развернуть карточку")
+        self.col_btn.connect("clicked", lambda _w: self.toggle_desk())
+        top.pack_start(brand, True, True, 0)
+        top.pack_end(self.col_btn, False, False, 0)
+        top.pack_end(mcp, False, False, 4)
+        root.pack_start(top, False, False, 0)
+
+        self.desk_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        self.desk_stats = Gtk.Label(label="ОЗУ: загрузка...  ·  ZRAM zstd активен")
+        self.desk_stats.set_xalign(0); self.desk_stats.get_style_context().add_class("desk-sub")
+        self.desk_body.pack_start(self.desk_stats, False, False, 0)
+
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8)
+        for idx, (lbl, cmd) in enumerate([
+            ("❖ Линза", ["/usr/local/bin/vitro-lens"]),
+            ("⚡ Турбо-ОЗУ", ["/usr/local/bin/vitro-skill", "run", "ram-boost"]),
+            ("◈ Сцена", ["/usr/local/bin/vitro-skill", "run", "scene-switch"]),
+            ("✦ Стекло", ["/usr/local/bin/vitro-skill", "run", "glass-studio"]),
+            ("⎙ Снимок", ["/usr/local/bin/vitro-screenshot", "full"]),
+            ("⚙ Студия", ["/usr/local/bin/vitro-studio"]),
+        ]):
+            b = Gtk.Button(label=lbl); b.get_style_context().add_class("skill-chip"); b.set_hexpand(True)
+            b.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+            grid.attach(b, idx % 3, idx // 3, 1, 1)
+        self.desk_body.pack_start(grid, False, False, 0)
+
+        keys = Gtk.Label(label="Super — Линза  ·  Alt+Shift — RU/EN  ·  Super+←/→ — Сплит  ·  Super+I — Студия")
+        keys.set_xalign(0); keys.get_style_context().add_class("desk-keys")
+        self.desk_body.pack_start(keys, False, False, 0)
+        root.pack_start(self.desk_body, False, False, 0)
+
+        self.desk.show_all()
+        self._position_desk()
+
+    def toggle_desk(self):
+        self.desk_collapsed = not self.desk_collapsed
+        self.desk_body.set_visible(not self.desk_collapsed)
+        self.col_btn.set_label("+" if self.desk_collapsed else "−")
+        self.desk.resize(1, 1)
+        GLib.idle_add(self._position_desk)
+
+    def _position_desk(self):
+        _, nat = self.desk.get_preferred_size()
+        self.desk.move(max(100, self.geo.x + self.geo.width - nat.width - 20), max(100, self.geo.y + self.geo.height - nat.height - 20))
+        return False
+
+    def refresh_fast(self):
+        cur_ws = get_current_desktop()
+        for idx, btn in enumerate(self.ws_buttons):
+            ctx = btn.get_style_context()
+            ctx.remove_class("ws-dot"); ctx.remove_class("ws-dot-active")
+            ctx.add_class("ws-dot-active" if idx == cur_ws else "ws-dot")
+        try:
+            kbd = subprocess.check_output(["/usr/local/bin/vitro-kbd", "status"], text=True, stderr=subprocess.DEVNULL).strip()
+            if kbd in ("EN", "RU"):
+                self.kbd_btn.set_label(kbd)
+        except Exception:
+            pass
+        return True
+
+    def refresh_telemetry(self):
+        now = time.localtime()
+        self.time_lbl.set_text(time.strftime("%H:%M", now))
+        self.date_lbl.set_text(f"{DAYS_RU[now.tm_wday]}, {now.tm_mday} {MONTHS_RU[now.tm_mon - 1]}")
+
+        used, total, sw_used, sw_total = get_mem_stats()
+        self.ram_gauge.update_mem(used, total)
+        self.desk_stats.set_text(f"ОЗУ: {used} МБ из {total} МБ  ·  ZRAM (zstd): {sw_used}/{sw_total} МБ  ·  Debian 12")
+        self.win_btn.set_label(f"Окна: {get_open_window_count()}")
+
+        for btn, pat in self.app_spine_btns:
+            running = is_proc_running(pat)
+            ctx = btn.get_style_context()
+            ctx.remove_class("spine-btn"); ctx.remove_class("spine-btn-running")
+            ctx.add_class("spine-btn-running" if running else "spine-btn")
+
+        try:
+            net = subprocess.check_output(["/usr/local/bin/vitro-wifi", "status"], text=True, stderr=subprocess.DEVNULL).strip()
+            if net:
+                self.net_btn.set_label(net)
+        except Exception:
+            pass
+
+        self._position_island()
+        return True
+
+
+if __name__ == "__main__":
+    shell = VitroSpatialShell()
+    Gtk.main()

@@ -1,0 +1,77 @@
+/* VitroOS 2.0 — Smoked Obsidian & Champagne-Pearl Quick Menu */
+* {
+    bg-glass:       rgba(14, 15, 19, 0.80);
+    bg-card:        rgba(255, 250, 240, 0.055);
+    bg-selected:    rgba(229, 184, 122, 0.24);
+    border-glass:   rgba(255, 248, 235, 0.20);
+    border-active:  rgba(229, 184, 122, 0.60);
+    fg-primary:     #F4EFE6;
+    fg-muted:       #A8A29E;
+    accent:         #E5B87A;
+
+    background-color: transparent;
+    text-color:       @fg-primary;
+    margin:           0px;
+    padding:          0px;
+}
+
+window {
+    location:         center;
+    width:            390px;
+    border:           1px solid;
+    border-color:     @border-glass;
+    border-radius:    18px;
+    background-color: @bg-glass;
+    padding:          18px;
+}
+
+mainbox {
+    spacing: 12px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    padding:          10px 14px;
+    border-radius:    12px;
+    border:           1px solid;
+    border-color:     @border-glass;
+    background-color: @bg-card;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    text-color: @accent;
+    font:       "Inter Bold 11";
+    margin:     0px 8px 0px 0px;
+}
+
+entry {
+    placeholder:       "Поиск...";
+    placeholder-color: @fg-muted;
+}
+
+listview {
+    columns:      1;
+    lines:        6;
+    spacing:      8px;
+    fixed-height: false;
+}
+
+element {
+    padding:          11px 14px;
+    border-radius:    12px;
+    border:           1px solid;
+    border-color:     transparent;
+    background-color: @bg-card;
+    cursor:           pointer;
+}
+
+element selected {
+    background-color: @bg-selected;
+    border-color:     @border-active;
+}
+
+element-text {
+    font:       "Inter 10.5";
+    text-color: inherit;
+}

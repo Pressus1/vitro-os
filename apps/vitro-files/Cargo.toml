@@ -1,0 +1,15 @@
+[package]
+name = "vitro-files"
+version = "2.2.0"
+edition = "2021"
+description = "VitroOS 2.2 Native Rust Frosted-Glass File Manager (inspired by COSMIC Files, Yazi & Spacedrive)"
+
+[dependencies]
+gtk = { version = "0.18", features = ["v3_24"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

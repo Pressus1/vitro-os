@@ -1,0 +1,85 @@
+/* VitroOS 2.0 — Bespoke Smoked Obsidian & Champagne-Pearl GTK3 Theme */
+@define-color vitro_bg #0B0C10;
+@define-color vitro_surface #13141A;
+@define-color vitro_border rgba(255, 248, 235, 0.12);
+@define-color vitro_accent #E5B87A;
+@define-color vitro_mint #5EEAD4;
+@define-color vitro_text #F4EFE6;
+@define-color vitro_muted #A8A29E;
+
+window.background, dialog.background {
+    background-color: @vitro_bg;
+    color: @vitro_text;
+}
+
+menubar, toolbar, headerbar {
+    background-image: none;
+    background-color: #101116;
+    border-bottom: 1px solid @vitro_border;
+    color: @vitro_text;
+}
+
+.sidebar, treeview.view, iconview.view, textview text {
+    background-color: #0E0F14;
+    color: @vitro_text;
+}
+
+treeview.view:selected, iconview.view:selected, row:selected, .view:selected, selection {
+    background-color: rgba(229, 184, 122, 0.28);
+    color: #FEF3C7;
+}
+
+button {
+    border-radius: 10px;
+    border: 1px solid @vitro_border;
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    color: @vitro_text;
+    transition: all 140ms ease;
+}
+
+button:hover {
+    background-color: rgba(229, 184, 122, 0.20);
+    border-color: rgba(229, 184, 122, 0.50);
+}
+
+button.suggested-action {
+    background-color: rgba(229, 184, 122, 0.28);
+    border-color: @vitro_accent;
+    color: #FEF3C7;
+}
+
+entry {
+    border-radius: 10px;
+    background-image: none;
+    background-color: rgba(255, 250, 240, 0.06);
+    border: 1px solid @vitro_border;
+    color: @vitro_text;
+}
+
+entry:focus {
+    border-color: @vitro_accent;
+}
+
+menu, popover {
+    background-color: #101116;
+    border: 1px solid rgba(255, 248, 235, 0.16);
+    border-radius: 12px;
+    color: @vitro_text;
+}
+
+menuitem:hover {
+    background-color: rgba(229, 184, 122, 0.20);
+    color: #FEF3C7;
+}
+
+scrollbar slider {
+    border-radius: 99px;
+    background-color: rgba(168, 162, 158, 0.30);
+    min-width: 6px;
+    min-height: 6px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(229, 184, 122, 0.65);
+}

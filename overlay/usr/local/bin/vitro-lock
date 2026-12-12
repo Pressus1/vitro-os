@@ -1,0 +1,7 @@
+#!/bin/sh
+# VitroOS 1.0 — Minimal Glass Lock Screen
+if command -v i3lock >/dev/null 2>&1; then
+    exec i3lock -c 070b14 --nofork
+else
+    notify-send -u normal "VitroOS" "Экран блокировки (i3lock) не установлен"
+fi

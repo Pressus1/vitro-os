@@ -1,0 +1,15 @@
+configuration {
+    modi: "drun,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    display-drun: "Поиск приложений";
+    display-window: "Открытые окна";
+    drun-display-format: "{name}";
+    font: "Inter 11";
+    disable-history: false;
+    sidebar-mode: false;
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
+}
+@theme "vitro-launcher"

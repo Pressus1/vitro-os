@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Сеть и Wi-Fi
+Name[en]=Wi-Fi Manager
+Comment=Стеклянное меню подключения к Wi-Fi
+Exec=/usr/local/bin/vitro-wifi menu
+Icon=network-wireless
+Categories=Network;Settings;
+Terminal=false

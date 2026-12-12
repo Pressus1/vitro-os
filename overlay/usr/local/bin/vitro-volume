@@ -1,0 +1,16 @@
+#!/bin/sh
+# VitroOS 1.0 — Volume Control with Glass OSD
+case "$1" in
+    up)   pactl set-sink-volume @DEFAULT_SINK@ +5% 2>/dev/null || amixer -q sset Master 5%+ ;;
+    down) pactl set-sink-volume @DEFAULT_SINK@ -5% 2>/dev/null || amixer -q sset Master 5%- ;;
+    mute) pactl set-sink-mute @DEFAULT_SINK@ toggle 2>/dev/null || amixer -q sset Master toggle ;;
+esac
+
+VOL=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk 'NR==1{print $5}' | tr -d '%')
+MUTED=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
+
+if [ "$MUTED" = "yes" ]; then
+    notify-send -h string:x-dunst-stack-tag:vitro-vol "Звук" "Отключён (Mute)"
+elif [ -n "$VOL" ]; then
+    notify-send -h string:x-dunst-stack-tag:vitro-vol -h int:value:"$VOL" "Громкость" "${VOL}%"
+fi
