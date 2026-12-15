@@ -657,6 +657,7 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
     let comps: Vec<_> = cur_dir.components().collect();
     for (idx, comp) in comps.iter().enumerate() {
         accum.push(comp.as_os_str());
+        if comps.len() > 4 && idx > 0 && idx + 2 < comps.len() { continue; }
         let target = accum.clone();
         let label = match comp {
             std::path::Component::RootDir => "/".to_string(),
@@ -668,6 +669,11 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
             ui.crumbs_box.pack_start(&sep, false, false, 1);
         }
         let btn = gtk::Button::with_label(&label);
+        btn.set_tooltip_text(Some(&target.to_string_lossy()));
+        if let Some(text) = btn.child().and_then(|c| c.downcast::<gtk::Label>().ok()) {
+            text.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+            text.set_max_width_chars(12);
+        }
         btn.style_context().add_class(if idx + 1 == comps.len() { "vf-crumb-active" } else { "vf-crumb" });
         let st_c = Rc::clone(state);
         let ui_c = Rc::clone(ui);
@@ -916,34 +922,76 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
     }
     act_box.pack_start(&b_term, false, false, 0);
 
-    let b_del = gtk::Button::with_label("Удалить");
-    b_del.style_context().add_class("vf-act-danger");
-    {
-        let st_c = Rc::clone(state);
-        let ui_c = Rc::clone(ui);
-        let p = entry.path.clone();
-        let is_d = entry.is_dir;
-        b_del.connect_clicked(move |_| {
-            let dlg = gtk::MessageDialog::new(
-                Some(&ui_c.window),
-                gtk::DialogFlags::MODAL,
-                gtk::MessageType::Question,
-                gtk::ButtonsType::YesNo,
-                &format!("Удалить «{}»?", p.file_name().unwrap_or_default().to_string_lossy()),
-            );
-            if dlg.run() == gtk::ResponseType::Yes {
-                let _ = if is_d { fs::remove_dir_all(&p) } else { fs::remove_file(&p) };
-                dlg.close();
-                rebuild_ui(&st_c, &ui_c);
-            } else {
-                dlg.close();
-            }
+    for (label, rename) in [("Переименовать   F2", true), ("В корзину", false)] {
+        let button = gtk::Button::with_label(label);
+        button.style_context().add_class(if rename { "vf-nav-btn" } else { "vf-act-danger" });
+        let (st, view) = (Rc::clone(state), Rc::clone(ui));
+        let path = entry.path.clone();
+        button.connect_clicked(move |_| {
+            if rename { rename_file(&st, &view, &path); }
+            else { trash_file(&st, &view, &path); }
         });
+        act_box.pack_start(&button, false, false, 0);
     }
-    act_box.pack_start(&b_del, false, false, 0);
 
     ui.inspector_box.pack_start(&act_box, false, false, 6);
     ui.inspector_box.show_all();
+}
+
+fn report_error(ui: &UiRefs, msg: &str) {
+    let dlg = gtk::MessageDialog::new(Some(&ui.window), gtk::DialogFlags::MODAL,
+        gtk::MessageType::Error, gtk::ButtonsType::Close, msg);
+    dlg.run();
+    dlg.close();
+}
+
+fn text_input(ui: &UiRefs, title: &str, initial: &str) -> Option<String> {
+    let dlg = gtk::Dialog::with_buttons(Some(title), Some(&ui.window), gtk::DialogFlags::MODAL,
+        &[("Отмена", gtk::ResponseType::Cancel), ("ОК", gtk::ResponseType::Ok)]);
+    let field = gtk::Entry::new();
+    field.set_width_chars(40);
+    field.set_text(initial);
+    dlg.set_default_response(gtk::ResponseType::Ok);
+    field.set_activates_default(true);
+    dlg.content_area().pack_start(&field, true, true, 12);
+    dlg.show_all();
+    let result = (dlg.run() == gtk::ResponseType::Ok).then(|| field.text().to_string());
+    dlg.close();
+    result
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty() && name != "." && name != ".." && !name.contains('/')
+}
+
+fn rename_file(st: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, path: &Path) {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if let Some(new) = text_input(ui, "Переименовать", &name) {
+        if new == name { return; }
+        if !valid_name(&new) { return report_error(ui, "Введите имя без разделителей пути."); }
+        let target = path.with_file_name(new);
+        // RENAME_NOREPLACE prevents overwriting even when the target appears during the dialog.
+        let src = CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+        let dst = CString::new(target.as_os_str().as_encoded_bytes()).unwrap();
+        let result = unsafe { libc::renameat2(libc::AT_FDCWD, src.as_ptr(), libc::AT_FDCWD, dst.as_ptr(), libc::RENAME_NOREPLACE) };
+        if result != 0 { return report_error(ui, &std::io::Error::last_os_error().to_string()); }
+        st.borrow_mut().selected_path = Some(target);
+        rebuild_ui(st, ui);
+    }
+}
+
+fn trash_file(st: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, path: &Path) {
+    let dlg = gtk::MessageDialog::new(Some(&ui.window),gtk::DialogFlags::MODAL,
+        gtk::MessageType::Question,gtk::ButtonsType::YesNo,
+        &format!("Переместить «{}» в корзину?", path.file_name().unwrap_or_default().to_string_lossy()));
+    let yes = dlg.run() == gtk::ResponseType::Yes;
+    dlg.close();
+    if yes {
+        match gtk::gio::File::for_path(path).trash(gtk::gio::Cancellable::NONE) {
+            Ok(()) => rebuild_ui(st, ui),
+            Err(e) => report_error(ui, &format!("Не удалось переместить в корзину. Файл сохранён. {}", e)),
+        }
+    }
 }
 
 fn navigate_to(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, target: PathBuf) {
@@ -1129,6 +1177,24 @@ fn main() {
         places_btns.push((p, btn));
     }
 
+    let trash = gtk::Button::with_label("Корзина");
+    trash.style_context().add_class("vf-place");
+    trash.set_tooltip_text(Some("Вернуть файл можно перемещением в исходную папку"));
+    trash.connect_clicked(move |_| {
+        let path = gtk::glib::user_data_dir().join("Trash/files");
+        if fs::create_dir_all(&path).is_ok() {
+            let _ = Command::new("pcmanfm").arg(&path).spawn();
+        }
+    });
+    sidebar.pack_start(&trash, false, false, 0);
+    let more = gtk::Button::with_label("Ещё действия…");
+    more.set_tooltip_text(Some("Копирование, перенос и выбор нескольких файлов в PCManFM"));
+    more.style_context().add_class("vf-place");
+    let file_state = Rc::clone(&state);
+    more.connect_clicked(move |_| {
+        let _ = Command::new("pcmanfm").arg(&file_state.borrow().current_dir).spawn();
+    });
+    sidebar.pack_start(&more, false, false, 0);
     // Disk usage glass card at bottom of sidebar (Spacedrive style)
     let disk_card = gtk::Box::new(gtk::Orientation::Vertical, 5);
     disk_card.style_context().add_class("vf-card");
@@ -1168,6 +1234,8 @@ fn main() {
     statusbar.style_context().add_class("vf-statusbar");
     let status_left = gtk::Label::new(Some(""));
     let status_right = gtk::Label::new(Some(""));
+    status_right.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    status_right.set_max_width_chars(52);
     statusbar.pack_start(&status_left, false, false, 0);
     statusbar.pack_end(&status_right, false, false, 0);
     root.pack_end(&statusbar, false, false, 0);
@@ -1269,27 +1337,58 @@ fn main() {
         let st_c = Rc::clone(&state);
         let ui_c = Rc::clone(&ui);
         b_new.connect_clicked(move |_| {
-            let dlg = gtk::Dialog::with_buttons(
-                Some("Новая папка"),
-                Some(&ui_c.window),
-                gtk::DialogFlags::MODAL,
-                &[("Отмена", gtk::ResponseType::Cancel), ("Создать", gtk::ResponseType::Ok)],
-            );
-            let ent = gtk::Entry::new();
-            ent.set_placeholder_text(Some("Имя новой папки"));
-            dlg.content_area().pack_start(&ent, true, true, 12);
-            dlg.show_all();
-            if dlg.run() == gtk::ResponseType::Ok {
-                let name = ent.text().to_string();
-                if !name.trim().is_empty() {
-                    let target = st_c.borrow().current_dir.join(name.trim());
-                    let _ = fs::create_dir_all(target);
-                }
-                dlg.close();
+            if let Some(name) = text_input(&ui_c, "Новая папка", "") {
+                if !valid_name(&name) { return report_error(&ui_c, "Введите имя без разделителей пути."); }
+                let target = st_c.borrow().current_dir.join(name);
+                if let Err(e) = fs::create_dir(&target) { return report_error(&ui_c, &e.to_string()); }
+                st_c.borrow_mut().selected_path = Some(target);
                 rebuild_ui(&st_c, &ui_c);
-            } else {
-                dlg.close();
             }
+        });
+    }
+
+    {
+        let (st, view) = (Rc::clone(&state), Rc::clone(&ui));
+        window.connect_key_press_event(move |_, ev| {
+            use gdk::keys::constants as key;
+            use gtk::glib::Propagation::{Proceed, Stop};
+            let k = ev.keyval();
+            let ctrl = ev.state().contains(gdk::ModifierType::CONTROL_MASK);
+            let alt = ev.state().contains(gdk::ModifierType::MOD1_MASK);
+            let selected = st.borrow().selected_path.clone();
+            if ctrl && k == key::f { search.grab_focus(); search.select_region(0, -1); }
+            else if ctrl && k == key::h { b_hid.emit_clicked(); }
+            else if ctrl && k == key::l {
+                let current = st.borrow().current_dir.clone();
+                if let Some(path) = text_input(&view,"Перейти в папку",&current.to_string_lossy()) {
+                    let target = current.join(path);
+                    if target.is_dir() {
+                        search.set_text("");
+                        navigate_to(&st,&view,target);
+                    } else { report_error(&view, "Папка не найдена."); }
+                }
+            }
+            else if ctrl && (k == key::N || k == key::n) && ev.state().contains(gdk::ModifierType::SHIFT_MASK) { b_new.emit_clicked(); }
+            else if alt && k == key::Left { b_back.emit_clicked(); }
+            else if alt && k == key::Right { b_fwd.emit_clicked(); }
+            else if alt && k == key::Up { b_up.emit_clicked(); }
+            else if k == key::F5 { rebuild_ui(&st, &view); }
+            else if k == key::Escape { search.set_text(""); gtk::prelude::GtkWindowExt::set_focus(&view.window, gtk::Widget::NONE); }
+            else if k == key::Return {
+                if let Some(path) = selected {
+                    if path.is_dir() { search.set_text(""); navigate_to(&st,&view,path); }
+                    else { open_document(&path); }
+                }
+            }
+            else if search.has_focus() { return Proceed; }
+            else if k == key::F2 {
+                if let Some(path) = selected { rename_file(&st,&view,&path); }
+            }
+            else if k == key::Delete {
+                if let Some(path) = selected { trash_file(&st,&view,&path); }
+            }
+            else { return Proceed; }
+            Stop
         });
     }
 

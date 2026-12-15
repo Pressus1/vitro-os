@@ -3,6 +3,8 @@
 #include <iostream>
 #include <fstream>
 #include <regex>
+#include <sstream>
+#include <algorithm>
 #include <vector>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -84,7 +86,55 @@ static int drivers(bool install) {
     return run(cmd);
 }
 
-static GtkWidget *entry;
+static GtkWidget *entry,*results,*hint;
+static unsigned requestId=0;
+
+static void suggest(GtkEditable* editable, gpointer) {
+    string term=gtk_entry_get_text(GTK_ENTRY(editable));
+    ++requestId;
+    gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(results));
+    gtk_widget_hide(results);
+    if(term.size()<2 || !regex_match(term,regex("[a-z0-9][a-z0-9+.-]*"))) {
+        gtk_label_set_text(GTK_LABEL(hint),"Введите начало имени или обновите список пакетов.");
+        return;
+    }
+    // Debounce input. Never refresh the remote index while typing.
+    g_timeout_add(230, +[](gpointer data)->gboolean {
+        if(GPOINTER_TO_UINT(data)!=requestId)return G_SOURCE_REMOVE;
+        GError *error=nullptr;
+        auto job=g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE,&error,"apt-cache","pkgnames",
+            gtk_entry_get_text(GTK_ENTRY(entry)),nullptr);
+        if(!job){gtk_label_set_text(GTK_LABEL(hint),error->message);g_error_free(error);return G_SOURCE_REMOVE;}
+        g_subprocess_communicate_utf8_async(job,nullptr,nullptr,+[](GObject* obj,GAsyncResult* res,gpointer cookie){
+            gchar* out=nullptr;
+            auto ok=g_subprocess_communicate_utf8_finish(G_SUBPROCESS(obj),res,&out,nullptr,nullptr);
+            if(GPOINTER_TO_UINT(cookie)==requestId){
+                vector<string> names;
+                if(ok && out){
+                    istringstream input(out);
+                    string word;
+                    while(input>>word)names.push_back(word);
+                }
+                sort(names.begin(),names.end());
+                for(size_t i=0;i<min(size_t(40),names.size());++i)
+                    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(results),names[i].c_str());
+                gtk_widget_set_visible(results,!names.empty());
+                gtk_label_set_text(GTK_LABEL(hint),names.empty()?"Нет совпадений в кэше. Обновите список пакетов.":"Выберите пакет из списка или введите точное имя.");
+            }
+            g_free(out);
+        },data);
+        g_object_unref(job);
+        return G_SOURCE_REMOVE;
+    },GUINT_TO_POINTER(requestId));
+}
+
+static void choose(GtkComboBoxText* combo, gpointer) {
+    auto name=gtk_combo_box_text_get_active_text(combo);
+    if(!name)return;
+    gtk_entry_set_text(GTK_ENTRY(entry),name);
+    g_free(name);
+}
+
 static void launch(GtkButton*, gpointer data) {
     string action = static_cast<const char*>(data);
     Args cmd{"xfce4-terminal","--hold","-x","vitro-store",action};
@@ -135,7 +185,14 @@ static int gui(int argc, char **argv) {
     entry=gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry),"Название пакета Debian, например vlc");
     add(entry);
-    button("Найти в репозиториях","search");
+    results=gtk_combo_box_text_new();
+    gtk_widget_set_no_show_all(results,TRUE);
+    add(results);
+    hint=gtk_label_new("Введите начало имени или обновите список пакетов.");
+    add(hint);
+    g_signal_connect(entry,"changed",G_CALLBACK(suggest),nullptr);
+    g_signal_connect(results,"changed",G_CALLBACK(choose),nullptr);
+    button("Обновить список пакетов","refresh");
     button("Установить по точному имени","install");
     button("Проверить оборудование и драйверы","drivers");
     button("Установить рекомендованные прошивки","firmware");
@@ -151,7 +208,8 @@ int main(int argc,char **argv) try {
     string app=fs::path(argv[0]).filename();
     string action = argc>1 ? argv[1] : "";
     if (app=="xdg-open") {
-        if (argc==2 && fs::is_regular_file(argv[1])) {
+        error_code ec;
+        if (argc==2 && fs::exists(argv[1],ec)) {
             string ext=fs::path(argv[1]).extension();
             for (char &c : ext) c=g_ascii_tolower(c);
             if (ext==".deb" || ext==".appimage") {
@@ -159,6 +217,25 @@ int main(int argc,char **argv) try {
                 gtk_init(&argc,&argv);
                 return open_file(path);
             }
+            // Let GIO read the MIME database even on a minimal Live system without file(1).
+            auto file=g_file_new_for_path(argv[1]);
+            auto uri=g_file_get_uri(file);
+            auto opened=g_app_info_launch_default_for_uri(uri,nullptr,nullptr);
+            g_free(uri);
+            if(opened){g_object_unref(file);return 0;}
+            gtk_init(&argc,&argv);
+            auto picker=gtk_app_chooser_dialog_new(nullptr,GTK_DIALOG_MODAL,file);
+            if(gtk_dialog_run(GTK_DIALOG(picker))==GTK_RESPONSE_OK) {
+                auto selected=gtk_app_chooser_get_app_info(GTK_APP_CHOOSER(picker));
+                if(selected){
+                    GList files{file,nullptr,nullptr};
+                    opened=g_app_info_launch(selected,&files,nullptr,nullptr);
+                    g_object_unref(selected);
+                }
+            }
+            gtk_widget_destroy(picker);
+            g_object_unref(file);
+            return opened?0:1;
         }
         execv("/usr/bin/xdg-open",argv);
         return 1;
@@ -166,6 +243,11 @@ int main(int argc,char **argv) try {
     if (app=="vitro-update") action=action=="--apply" ? "update" : "check";
     if (app=="vitro-drivers") action=action=="--install" ? "firmware" : "drivers";
     if (action.empty()) return gui(argc,argv);
+    if (action=="model") {
+        gtk_init(&argc,&argv);
+        launch(nullptr,const_cast<char*>("chat"));
+        return 0;
+    }
     if (action=="open" && argc==3) {
         fs::path path(argv[2]);
         gtk_init(&argc,&argv);
@@ -185,6 +267,7 @@ int main(int argc,char **argv) try {
         if (run({"sudo","/usr/bin/apt-get","update"})) return 1;
         return run({"apt-cache","search","--names-only","--",argv[2]});
     }
+    if (action=="refresh") return run({"sudo","/usr/bin/apt-get","update"});
     if (action=="drivers" || action=="firmware") return drivers(action=="firmware");
     if (action=="update" || action=="check") {
         if (run({"sudo","/usr/bin/apt-get","update"})) return 1;

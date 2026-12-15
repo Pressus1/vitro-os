@@ -77,10 +77,10 @@
     <popupPosition>Center</popupPosition>
   </resize>
   <margins>
-    <top>18</top>
-    <bottom>18</bottom>
-    <left>88</left>
-    <right>18</right>
+    <top>0</top>
+    <bottom>0</bottom>
+    <left>0</left>
+    <right>0</right>
   </margins>
   <dock>
     <position>TopLeft</position>
@@ -99,8 +99,10 @@
 
     <!-- Vitro Command Lens (triggered by tapping Super via xcape or Alt+F1) -->
     <keybind key="A-F1">
-      <action name="Execute"><command>/usr/local/bin/vitro-lens</command></action>
+      <action name="Execute"><command>vitro-menu</command></action>
     </keybind>
+    <keybind key="W-g"><action name="Execute"><command>vitro-session toggle</command></action></keybind>
+    <keybind key="W-x"><action name="Execute"><command>vitro-menu quick</command></action></keybind>
     <keybind key="W-d">
       <action name="ToggleShowDesktop"/>
     </keybind>

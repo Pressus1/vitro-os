@@ -1,0 +1,28 @@
+#!/bin/sh
+# One shell per X session. Super+G switches layouts without closing applications.
+set -eu
+cfg="$HOME/.config/vitro-desktop"
+runtime="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+mkdir -p "$runtime"
+pid="$runtime/vitro-shell-${DISPLAY##*:}.pid"
+mode=lite
+if [ -r "$cfg" ]; then read -r mode <"$cfg" || mode=lite; fi
+if [ "${1:-}" = toggle ]; then
+    if [ "$mode" = glass ]; then mode=lite; else mode=glass; fi
+    printf '%s\n' "$mode" >"$cfg"
+    if [ -f "$pid" ]; then
+        read -r old <"$pid" || old=0
+        case "$old" in ''|*[!0-9]*|0|1) ;; *)
+            if grep -aqE '/vitro-(panel|shell)' "/proc/$old/cmdline" 2>/dev/null; then
+                kill "$old" 2>/dev/null || true
+            fi ;;
+        esac
+    fi
+fi
+echo $$ >"$pid"
+if [ "$mode" = glass ]; then
+    /usr/local/bin/vitro-picom-start &
+    exec /usr/local/bin/vitro-shell
+fi
+pkill -u "$(id -u)" -x picom 2>/dev/null || true
+exec /usr/bin/vitro-panel

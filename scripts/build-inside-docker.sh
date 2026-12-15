@@ -7,7 +7,7 @@ BUILD="/tmp/vitro-build"
 CHROOT="$BUILD/chroot"
 ISO_DIR="$BUILD/iso"
 OUT_DIR="$WORK/output"
-ISO_NAME="vitro-os-3.0-amd64.iso"
+ISO_NAME="vitro-os-3.1-amd64.iso"
 
 mkdir -p "$BUILD" "$CHROOT" "$ISO_DIR/live" "$ISO_DIR/boot/grub/fonts" "$OUT_DIR"
 
@@ -188,6 +188,13 @@ echo "============================================================"
 rm -rf "$CHROOT/usr/share/backgrounds/vitro" "$CHROOT/usr/share/applications/vitro-settings.desktop" "$CHROOT/usr/share/applications/vitro-welcome.desktop" "$CHROOT/usr/share/applications/vitro-launcher.desktop"
 rsync -a --chown=0:0 "$WORK/overlay/" "$CHROOT/"
 
+# Keep the PipeWire sockets enabled. Start the audio services on first connection.
+for service in pipewire pipewire-pulse; do
+    if [ -L "$CHROOT/etc/systemd/user/sockets.target.wants/$service.socket" ] &&
+       [ -L "$CHROOT/etc/systemd/user/default.target.wants/$service.service" ]; then
+        unlink "$CHROOT/etc/systemd/user/default.target.wants/$service.service"
+    fi
+done
 # Make all scripts executable
 chmod +x "$CHROOT"/usr/local/bin/vitro-*
 chmod +x "$CHROOT"/etc/skel/.xinitrc "$CHROOT"/etc/skel/.config/openbox/autostart
@@ -299,7 +306,7 @@ if [ -f /usr/share/grub/unicode.pf2 ]; then
 fi
 
 grub-mkrescue -o "$OUT_DIR/$ISO_NAME" "$ISO_DIR" \
-    -- -volid "VITRO_OS_3_0"
+    -- -volid "VITRO_OS_3_1"
 
 ls -lh "$OUT_DIR/$ISO_NAME"
 (cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")

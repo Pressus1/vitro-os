@@ -31,14 +31,6 @@ else
     feh --no-fehbg --bg-fill /usr/share/backgrounds/vitro/vitro-eclipse.jpg &
 fi
 
-# 4. Optical Glass Compositor (Picom dual_kawase + smart xrender fallback)
-/usr/local/bin/vitro-picom-start &
-
-# 5. Frosted Glass Notifications
-dunst &
-
-# 6. Unified Spatial Glass Shell (Left Spine + Top-Right Telemetry Island + Ambient Desk Card)
-(sleep 0.45 && /usr/local/bin/vitro-shell) &
-
-# 7. Tap Super key alone -> Open Vitro Command Lens (Apps + Skills + MCP)
+# Notifications and audio are activated by D-Bus and user sockets on demand.
+vitro-session &
 xcape -e 'Super_L=Alt_L|F1' &

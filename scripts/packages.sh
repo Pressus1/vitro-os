@@ -9,7 +9,7 @@ export GNUPGHOME=/tmp/vitro-build/signing
 mkdir -p "$repo" "$GNUPGHOME" "$root/usr/share/keyrings" "$root/etc/apt/sources.list.d"
 chmod 700 "$GNUPGHOME"
 rm -f "$repo"/*.deb "$repo"/{Packages,Packages.gz,Release,InRelease}
-version=${VITRO_VERSION:-3.0.0-1}
+version=${VITRO_VERSION:-3.1.0-1}
 begin() {
     rm -rf "$stage"
     mkdir -p "$stage"/{DEBIAN,usr/bin,usr/share/applications}
@@ -59,7 +59,7 @@ for cpu in portable avx2; do
     install -Dm755 "build/llama-$cpu" "$stage/usr/lib/vitro/llama-$cpu"
 done
 install -Dm644 build/llama/LICENSE "$stage/usr/share/doc/vitro-ai/copyright"
-desktop vitro-ai "Локальный ИИ" "xfce4-terminal --hold -x vitro-ai" system-run
+desktop vitro-ai "Локальный ИИ" "vitro-store model" system-run
 finish vitro-ai "libstdc++6, libgomp1, xfce4-terminal"
 begin
 install -Dm755 overlay/usr/local/bin/vitro-files "$stage/usr/local/bin/vitro-files"
@@ -85,6 +85,8 @@ chmod 755 "$stage/DEBIAN/postinst"
 finish linux-vitro "initramfs-tools, kmod" "${krel%-vitro}+$version"
 begin
 mkdir -p "$stage/usr/local/bin" "$stage/usr/share" "$stage/etc"
+g++ "${flags[@]}" apps/native/panel.cpp $(pkg-config --cflags --libs cairo-xlib glib-2.0) -o "$stage/usr/bin/vitro-panel"
+g++ "${flags[@]}" apps/native/menu.cpp $(pkg-config --cflags --libs gtk+-3.0) -o "$stage/usr/bin/vitro-menu"
 for file in overlay/usr/local/bin/vitro-*; do
     if [[ ${file##*/} != vitro-files ]]; then install -m755 "$file" "$stage/usr/local/bin/"; fi
 done

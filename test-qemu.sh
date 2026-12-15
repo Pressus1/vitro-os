@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ISO="$SCRIPT_DIR/output/vitro-os-3.0-amd64.iso"
+ISO="$SCRIPT_DIR/output/vitro-os-3.1-amd64.iso"
 MODE="${1:-uefi}"
 RAM="${2:-2048}"
 
