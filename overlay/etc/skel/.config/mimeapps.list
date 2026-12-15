@@ -1,0 +1,5 @@
+[Default Applications]
+application/vnd.debian.binary-package=vitro-open.desktop;
+application/x-deb=vitro-open.desktop;
+application/vnd.appimage=vitro-open.desktop;
+application/x-iso9660-appimage=vitro-open.desktop;

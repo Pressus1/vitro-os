@@ -25,6 +25,7 @@ APP_DIRS = ["/usr/share/applications", os.path.expanduser("~/.local/share/applic
 SKILL_REG = "/etc/vitro/skills/registry.json"
 
 FRIENDLY_APPS = {
+    "vitro-store": ("Программы Vitro", "Super+A", 1),
     "vitro-files": ("Файлы", "Super+E", 0),
     "firefox-esr": ("Браузер", "Super+B", 1),
     "xfce4-terminal": ("Терминал", "Super+T", 2),

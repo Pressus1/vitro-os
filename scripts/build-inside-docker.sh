@@ -7,7 +7,7 @@ BUILD="/tmp/vitro-build"
 CHROOT="$BUILD/chroot"
 ISO_DIR="$BUILD/iso"
 OUT_DIR="$WORK/output"
-ISO_NAME="vitro-os-2.2-amd64.iso"
+ISO_NAME="vitro-os-3.0-amd64.iso"
 
 mkdir -p "$BUILD" "$CHROOT" "$ISO_DIR/live" "$ISO_DIR/boot/grub/fonts" "$OUT_DIR"
 
@@ -51,7 +51,7 @@ apt-get update
 
 # Core boot + live + systemd + locales + sudo + zram
 apt-get install -y --no-install-recommends \
-    linux-image-amd64 \
+    xdg-utils libfuse2 libgomp1 linux-image-amd64 \
     live-boot \
     systemd-sysv \
     dbus-x11 \
@@ -186,7 +186,7 @@ echo "============================================================"
 echo "  [3/6] Applying VitroOS glass overlay, themes & tuning..."
 echo "============================================================"
 rm -rf "$CHROOT/usr/share/backgrounds/vitro" "$CHROOT/usr/share/applications/vitro-settings.desktop" "$CHROOT/usr/share/applications/vitro-welcome.desktop" "$CHROOT/usr/share/applications/vitro-launcher.desktop"
-rsync -a "$WORK/overlay/" "$CHROOT/"
+rsync -a --chown=0:0 "$WORK/overlay/" "$CHROOT/"
 
 # Make all scripts executable
 chmod +x "$CHROOT"/usr/local/bin/vitro-*
@@ -252,7 +252,7 @@ chmod 0440 /etc/sudoers.d/vitro
 '
 
 # Rebuild initramfs so live-boot + squashfs + overlay are ready
-chroot "$CHROOT" update-initramfs -u
+"$WORK/scripts/packages.sh"
 
 # Verify desktop launcher files referenced by tint2rc exist
 echo "Verifying Tint2 dock .desktop entries:"
@@ -268,11 +268,15 @@ done
 echo "============================================================"
 echo "  [4/6] Extracting kernel & initrd, unmounting chroot..."
 echo "============================================================"
-VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort | tail -n1)
-INITRD=$(ls "$CHROOT"/boot/initrd.img-* | sort | tail -n1)
-cp "$VMLINUZ" "$ISO_DIR/live/vmlinuz"
-cp "$INITRD" "$ISO_DIR/live/initrd"
-
+KREL=$(cat /k/linux-source-6.1/include/config/kernel.release)
+cp "$CHROOT/boot/vmlinuz-$KREL" "$ISO_DIR/live/vmlinuz"
+cp "$CHROOT/boot/initrd.img-$KREL" "$ISO_DIR/live/initrd"
+fallback=$(ls "$CHROOT"/boot/vmlinuz-*-amd64 | sort -V | tail -n1)
+cp "$fallback" "$ISO_DIR/live/debian"
+cp "$CHROOT/boot/initrd.img-${fallback##*/vmlinuz-}" "$ISO_DIR/live/debian-initrd"
+# NetworkManager populates resolv.conf at boot. Never ship the build host DNS.
+: > "$CHROOT/etc/resolv.conf"
+: > "$CHROOT/etc/machine-id"
 # Unmount before squashfs
 cleanup
 trap - EXIT
@@ -284,7 +288,7 @@ echo "============================================================"
 echo "  [5/6] Compressing rootfs into zstd SquashFS..."
 echo "============================================================"
 mksquashfs "$CHROOT" "$ISO_DIR/live/filesystem.squashfs" \
-    -comp zstd -Xcompression-level 12 -b 1M -noappend -processors "$(nproc)"
+    -comp zstd -Xcompression-level 9 -b 256K -noappend -processors "$(nproc)"
 
 echo "============================================================"
 echo "  [6/6] Building Hybrid BIOS + UEFI Bootable ISO..."
@@ -295,8 +299,8 @@ if [ -f /usr/share/grub/unicode.pf2 ]; then
 fi
 
 grub-mkrescue -o "$OUT_DIR/$ISO_NAME" "$ISO_DIR" \
-    -- -volid "VITRO_OS_2_2"
+    -- -volid "VITRO_OS_3_0"
 
 ls -lh "$OUT_DIR/$ISO_NAME"
-sha256sum "$OUT_DIR/$ISO_NAME" > "$OUT_DIR/$ISO_NAME.sha256"
+(cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")
 echo "✓ DONE: $OUT_DIR/$ISO_NAME"

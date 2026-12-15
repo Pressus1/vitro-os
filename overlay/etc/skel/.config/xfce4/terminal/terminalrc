@@ -25,4 +25,4 @@ ColorPalette=#18181b;#f87171;#5eead4;#e5b87a;#93c5fd;#d8b4fe;#67e8f9;#e7e5e4;#57
 ScrollingLines=3000
 ScrollingOnOutput=FALSE
 ScrollingOnKeystroke=TRUE
-TitleInitial=Терминал VitroOS 2.0
+TitleInitial=Терминал VitroOS 3.0

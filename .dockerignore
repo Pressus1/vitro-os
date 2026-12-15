@@ -1,3 +1,6 @@
 output/
 *.iso
 *.sha256
+
+build/
+.git/

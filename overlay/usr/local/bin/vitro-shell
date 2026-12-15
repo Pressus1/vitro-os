@@ -523,7 +523,7 @@ class VitroSpatialShell:
         self.desk.add(root)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        brand = Gtk.Label(label="VITRO OS 2.2  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
+        brand = Gtk.Label(label="VITRO OS 3.0  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
         mcp = Gtk.Label(label="● MCP + 8 НАВЫКОВ"); mcp.get_style_context().add_class("mcp-badge")
         self.col_btn = Gtk.Button(label="−"); self.col_btn.get_style_context().add_class("mini-toggle")
         self.col_btn.set_tooltip_text("Свернуть / развернуть карточку")

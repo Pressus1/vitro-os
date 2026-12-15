@@ -1,9 +1,9 @@
 #!/bin/bash
-# VitroOS 2.2 — Интерактивный запуск в QEMU (KVM + UEFI/BIOS + плавная мышь)
+# VitroOS 3.0 — Интерактивный запуск в QEMU (KVM + UEFI/BIOS + плавная мышь)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ISO="$SCRIPT_DIR/output/vitro-os-2.2-amd64.iso"
+ISO="$SCRIPT_DIR/output/vitro-os-3.0-amd64.iso"
 MODE="${1:-uefi}"
 RAM="${2:-2048}"
 
@@ -22,7 +22,7 @@ if [ "$MODE" = "uefi" ] && [ -f /usr/share/OVMF/OVMF_CODE_4M.fd ]; then
     EFI_ARGS="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
 fi
 
-echo "Запуск VitroOS 2.2 ($MODE, ${RAM} МБ ОЗУ)..."
+echo "Запуск VitroOS 3.0 ($MODE, ${RAM} МБ ОЗУ)..."
 echo "Подсказка: если мышь/клавиатура захватились окном, освободить их — Ctrl+Alt+G"
 exec qemu-system-x86_64 \
     $KVM_ARGS \

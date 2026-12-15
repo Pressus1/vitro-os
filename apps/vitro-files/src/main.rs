@@ -14,6 +14,20 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
+fn open_document(path: &Path) {
+    let ext = path.extension().and_then(|v| v.to_str()).unwrap_or_default();
+    let mut command = if ext.eq_ignore_ascii_case("deb") || ext.eq_ignore_ascii_case("appimage") {
+        let mut store = Command::new("/usr/bin/vitro-store");
+        store.arg("open");
+        store
+    } else {
+        Command::new("xdg-open")
+    };
+    if let Err(e) = command.arg(path).spawn() {
+        let _ = Command::new("notify-send").args(["Vitro", &e.to_string()]).spawn();
+    }
+}
+
 const CSS: &str = r#"
 window.vitro-files {
     background-color: transparent;
@@ -279,6 +293,7 @@ struct AppState {
     grid_mode: bool,
     filter: String,
     entries: Vec<FileEntry>,
+    last_click: Option<(PathBuf, u32)>,
     selected_path: Option<PathBuf>,
 }
 
@@ -703,15 +718,21 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
             let ent_path = entry.path.clone();
             let ent_dir = entry.is_dir;
             btn.connect_button_press_event(move |_, ev| {
-                if ev.event_type() == gdk::EventType::DoubleButtonPress {
+                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
+                    return gtk::glib::Propagation::Proceed;
+                }
+                // A selection rebuild replaces the button before GDK can send a double click.
+                let previous = st_c.borrow_mut().last_click.take();
+                if matches!(previous, Some((path, time)) if path == ent_path && ev.time().wrapping_sub(time) <= 400) {
                     if ent_dir {
                         navigate_to(&st_c, &ui_c, ent_path.clone());
                     } else {
-                        let _ = Command::new("xdg-open").arg(&ent_path).spawn();
+                        open_document(&ent_path);
                     }
                     return gtk::glib::Propagation::Stop;
                 }
                 {
+                    st_c.borrow_mut().last_click = Some((ent_path.clone(), ev.time()));
                     st_c.borrow_mut().selected_path = Some(ent_path.clone());
                 }
                 rebuild_ui(&st_c, &ui_c);
@@ -752,15 +773,21 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
             let ent_path = entry.path.clone();
             let ent_dir = entry.is_dir;
             btn.connect_button_press_event(move |_, ev| {
-                if ev.event_type() == gdk::EventType::DoubleButtonPress {
+                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
+                    return gtk::glib::Propagation::Proceed;
+                }
+                // A selection rebuild replaces the button before GDK can send a double click.
+                let previous = st_c.borrow_mut().last_click.take();
+                if matches!(previous, Some((path, time)) if path == ent_path && ev.time().wrapping_sub(time) <= 400) {
                     if ent_dir {
                         navigate_to(&st_c, &ui_c, ent_path.clone());
                     } else {
-                        let _ = Command::new("xdg-open").arg(&ent_path).spawn();
+                        open_document(&ent_path);
                     }
                     return gtk::glib::Propagation::Stop;
                 }
                 {
+                    st_c.borrow_mut().last_click = Some((ent_path.clone(), ev.time()));
                     st_c.borrow_mut().selected_path = Some(ent_path.clone());
                 }
                 rebuild_ui(&st_c, &ui_c);
@@ -861,7 +888,7 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
             if is_d {
                 navigate_to(&st_c, &ui_c, p.clone());
             } else {
-                let _ = Command::new("xdg-open").arg(&p).spawn();
+                open_document(&p);
             }
         });
     }
@@ -978,6 +1005,7 @@ fn main() {
         grid_mode: true,
         filter: String::new(),
         entries: Vec::new(),
+        last_click: None,
         selected_path: None,
     }));
 
