@@ -1,30 +1,86 @@
-# VitroOS 2.2 (Spatial Glass + Native Rust Files)
+# VitroOS 3.0
 
-Оригинальный минималистичный дистрибутив Linux на базе **Debian 12 Minimal** с собственной пространственной стеклянной оболочкой (**Spatial Glass Shell**), палитрой «дымчатый обсидиан · опаловый жемчуг · шампань-янтарь», встроенным **JSON-RPC 2.0 MCP-сервером** и системой **8 модульных навыков ОС**.
+Лёгкий Live-дистрибутив на базе Debian 12 для компьютеров x86-64. Оболочка Spatial Glass объединяет панель приложений, поиск и системные показатели. В комплекте есть проводник на Rust, установщик программ на C++ и движок для локальных моделей GGUF.
 
-## Что делает VitroOS 2.0 оригинальной
-- **Без шаблонной верхней панели и без macOS-дока**: единый лёгкий процесс [`vitro-shell`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/overlay/usr/local/bin/vitro-shell) (Python + GTK3 + Cairo RGBA) рисует 3 авторских стеклянных элемента с физическим верхним бликом и настоящим `dual_kawase` размытием:
-  1. **Левый вертикальный стеклянный рельс** (`Vitro-spine`) — ядро Командной линзы `❖`, закреплённые программы, вертикальные точки рабочих пространств, `EN/RU` и питание.
-  2. **Правый верхний остров телеметрии** (`Vitro-island`) — живое Cairo-кольцо ОЗУ, счётчик окон, мгновенное переключение уровня стекла `✦ Стекло`, сеть, звук, часы и русская дата.
-  3. **Фоновая карточка навыков** (`Vitro-desk`, всегда под окнами) — статус ОЗУ/ZRAM, бейдж `● MCP + 8 НАВЫКОВ` и 6 кнопок быстрого запуска.
-- **Нативный стеклянный проводник на Rust ([`vitro-files`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/apps/vitro-files/src/main.rs))**: 445 КБ бинарник (вдохновлён COSMIC Files, Yazi и Spacedrive) — безрамочное матовое стекло, 3 панели (Места + шкала диска · Сетка/Список · Живой инспектор превью картинок и кода), кликабельные «хлебные крошки» и мгновенный фильтр.
-- **Собственная Командная линза ([`vitro-lens`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/overlay/usr/local/bin/vitro-lens))**: единый стеклянный поиск по программам (с чёткими SVG-иконками) и по встроенным навыкам ОС.
-- **Студия Vitro 2.0 ([`vitro-studio`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/overlay/usr/local/bin/vitro-studio))**: переключение уровня размытия стекла на лету, 3 архитектурных стеклянных сцены обоев (`Eclipse`, `Monolith`, `Quartz`), управление навыками, живой тест MCP-сервера, монитор ОЗУ/ZRAM и установщик на диск.
-- **Встроенный MCP-сервер ([`vitro-mcp-server`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/overlay/usr/local/bin/vitro-mcp-server)) + Навыки ([`vitro-skill`](file:///home/ubuntu/.gemini/antigravity/scratch/vitro-os/overlay/usr/local/bin/vitro-skill))**:
-  - Конфиг для подключения ИИ-агентов: `/etc/vitro/mcp-config.json`
-  - 8 нативных MCP-инструментов (`vitro_system_status`, `vitro_set_glass_mode`, `vitro_switch_wallpaper`, `vitro_boost_ram`, `vitro_list_skills`, `vitro_run_skill`, `vitro_launch_app`, `vitro_notify`)
-  - 8 встроенных навыков ОС в `/etc/vitro/skills/registry.json` (`ram-boost`, `glass-studio`, `scene-switch`, `focus-mode`, `instant-shot`, `wifi-connect`, `mcp-inspector`, `install-os`).
+[Скриншоты](#скриншоты) · [Сборка ISO](#сборка-iso) · [Запуск в QEMU](#запуск-в-qemu) · [Локальный ИИ](docs/AI.md) · [Устройство системы](#устройство-системы)
 
-## Быстрый запуск и пересборка
+![Рабочий стол VitroOS 3.0 с обоями Eclipse, панелью приложений и карточкой навыков](docs/screenshots/desktop.png)
+
+## Скриншоты
+
+Снимки сделаны в QEMU при загрузке Live ISO с двумя виртуальными ядрами и 1 ГиБ ОЗУ. На рабочем столе без открытых приложений панель показывала около **280 МиБ занятой памяти**. Это результат одного запуска. Для браузера и моделей потребуется больше памяти.
+
+| Проводник · Super+E | Программы · Super+A |
+| --- | --- |
+| [![Vitro Files с боковой панелью мест и предпросмотром](docs/screenshots/files.png)](docs/screenshots/files.png) | [![Окно установки программ, драйверов и обновлений](docs/screenshots/programs.png)](docs/screenshots/programs.png) |
+| **Командная линза · Super+R** | **Студия Vitro · Super+I** |
+| [![Поиск по приложениям, навыкам и инструментам MCP](docs/screenshots/lens.png)](docs/screenshots/lens.png) | [![Выбор обоев и интенсивности размытия в Студии](docs/screenshots/studio.png)](docs/screenshots/studio.png) |
+
+## Первые шаги
+
+- **Установка программ.** Скачайте файл `.deb` и дважды щёлкните по нему в проводнике. После подтверждения APT проверит зависимости. Для поиска пакета по имени нажмите **Super+A**.
+- **AppImage.** Для современных файлов типа 2 используется режим `--appimage-extract-and-run`. Он доступен не во всех версиях AppImage. Запускайте только файлы из доверенных источников.
+- **Локальный чат.** Нажмите **Super+A** и выберите файл GGUF на диске. Модели в ISO не включены. [Настройка потоков и контекста](docs/AI.md).
+- **Рабочий стол.** Нажмите **Super+S**, чтобы сменить обои, **Super+T** для терминала или **Super+B** для браузера. Клавиша Super обычно отмечена логотипом Windows.
+
+> [!WARNING]
+> В Live-сеансе изменения теряются при перезагрузке. Для пользователей `vitro` и `root` задан пароль `vitro`, а `sudo` работает без пароля. Установщик на диск стирает выбранный накопитель и копирует настройки Live. Для знакомства с системой используйте виртуальную машину. Перед постоянным использованием смените пароли, отключите автоматический вход и уберите правило беспарольного sudo.
+
+## Сборка ISO
+
+На Linux x86-64 понадобятся Git, Docker Engine и доступ к сети. Сборка запускает привилегированный контейнер. На первом запуске она загружает исходники и зависимости, компилирует ядро и две версии llama.cpp.
+
 ```bash
-# Запустить в QEMU (UEFI, 1024 МБ ОЗУ)
-./test-qemu.sh uefi 1024
-
-# Запустить в QEMU (Legacy BIOS, 768 МБ ОЗУ)
-./test-qemu.sh bios 768
-
-# Пересобрать ISO после правок (~19 сек)
+git clone https://github.com/Pressus1/vitro-os.git
+cd vitro-os
 ./build.sh
 ```
 
-- **Логин / Пароль (`vitro` и `root`)**: `vitro` (автовход сразу в систему, `sudo` без пароля в Live-режиме).
+Образ появится в `output/vitro-os-3.0-amd64.iso`. Скрипт создаёт и проверяет файл SHA-256 рядом с ним. Для повторной проверки выполните команду из корня проекта.
+
+```bash
+(cd output && sha256sum -c vitro-os-3.0-amd64.iso.sha256)
+```
+
+Чтобы ограничить число параллельных задач при компиляции ядра и движка, используйте `JOBS=2 ./build.sh`. Флаг `--clean` удаляет тома Docker `vitro-build3` и `vitro-k3`, включая закрытый ключ локального архива пакетов.
+
+<details>
+<summary>Пересборка проводника после изменений в Rust</summary>
+
+По умолчанию в образ попадает готовый файл из `overlay/usr/local/bin/`. Для его обновления нужны Cargo, Rust, pkg-config и заголовки GTK 3. Собирайте в окружении Debian 12 для совместимости с Live-системой.
+
+```bash
+cd apps/vitro-files
+cargo build --release --locked
+install -m 755 target/release/vitro-files vitro-files-bin
+install -m 755 target/release/vitro-files ../../overlay/usr/local/bin/vitro-files
+cd ../..
+./build.sh
+```
+
+</details>
+
+## Запуск в QEMU
+
+Установите QEMU для x86-64 с поддержкой GTK. Для UEFI понадобится OVMF. Если файл `/usr/share/OVMF/OVMF_CODE_4M.fd` отсутствует, скрипт использует BIOS. KVM включается автоматически при наличии доступа к `/dev/kvm`.
+
+```bash
+./test-qemu.sh uefi 2048
+# Или с BIOS и 1 ГиБ ОЗУ
+./test-qemu.sh bios 1024
+```
+
+Основное ядро Vitro не подписано для Secure Boot. Если на компьютере не работает графика или не определяется устройство, попробуйте последний пункт меню GRUB с резервным ядром Debian.
+
+## Устройство системы
+
+| Компонент | Реализация |
+| --- | --- |
+| [linux-vitro](scripts/kernel.sh) | Linux 6.1 с конфигурацией Vitro, MGLRU, THP в режиме madvise и [ZRAM со сжатием zstd](config/zram.conf) |
+| [vitro-desktop](overlay/usr/local/bin/vitro-shell) | Python, GTK 3 и Cairo поверх Openbox и Picom. По умолчанию выбран лёгкий режим композиции |
+| [vitro-files](apps/vitro-files/src/main.rs) | Проводник на Rust с сеткой, списком, фильтром и предпросмотром |
+| [vitro-store, vitro-update и vitro-drivers](apps/native/store.cpp) | Интерфейс на C++ для APT, обновлений и просмотра PCI-устройств. Рекомендации по прошивкам для части устройств AMD, Intel и Realtek |
+| [vitro-ai](apps/native/ai.cpp) | llama.cpp на CPU с автоматическим выбором базовой сборки или AVX2 |
+| [MCP-сервер](overlay/usr/local/bin/vitro-mcp-server) | JSON-RPC 2.0 и [восемь системных навыков](overlay/etc/vitro/skills/registry.json) |
+
+[Скрипт упаковки](scripts/packages.sh) создаёт семь пакетов и подписывает локальный APT-архив в `/opt/vitro/packages`. Системные пакеты обновляются из репозиториев Debian. Для обновления собственных компонентов Vitro нужен новый архив.
