@@ -1,14 +1,31 @@
-# VitroOS 3.1
+# VitroOS 3.2
 
-Лёгкий Live-дистрибутив на базе Debian 12 для компьютеров x86-64. По умолчанию запускается лёгкая панель на C++. Нажмите **Super+G**, чтобы переключиться на Spatial Glass или вернуться в Lite без закрытия приложений. В комплекте есть проводник на Rust, установщик программ на C++ и движок для локальных моделей GGUF.
+**Debian 12 Live для x86-64 с двумя режимами рабочего стола.** После загрузки работает Lite с панелью на C++. Нажмите **Super+G**, чтобы включить Spatial Glass. Нажмите ещё раз, чтобы вернуться. Открытые приложения остаются в том же сеансе Openbox.
 
-[Скриншоты](#скриншоты) · [Сборка ISO](#сборка-iso) · [Запуск в QEMU](#запуск-в-qemu) · [Локальный ИИ](docs/AI.md) · [Устройство системы](#устройство-системы)
+[Скачать ISO и полный ZIP](https://github.com/Pressus1/vitro-os/releases/tag/v3.2) · [Сборка](docs/BUILD.md) · [Локальный ИИ и MCP](docs/AI.md) · [Все замеры](docs/benchmarks/3.2.md) · [Исследование](docs/RESEARCH.md)
 
-![Рабочий стол VitroOS 3.1 с обоями Eclipse, панелью приложений и карточкой навыков](docs/screenshots/desktop.png)
+| Lite · экономия памяти | Spatial Glass · то же окно Files |
+|---|---|
+| [![Lite с проводником](docs/screenshots/files.png)](docs/screenshots/files.png) | [![Glass с тем же проводником](docs/screenshots/glass-files.png)](docs/screenshots/glass-files.png) |
+
+## Что выбрать для слабого ПК
+
+| При 2 ГиБ ОЗУ | VitroOS 3.2 Lite | antiX 26.1 Full | Linux Mint 22.3 Xfce |
+|---|---:|---:|---:|
+| Занято в простое, меньше лучше | **140,55 МиБ** | 196,93 МиБ | 588,71 МиБ |
+| CPU за 20 секунд | 0 из 4001 тика | 0,651% | 0,025% |
+| Новых процессов и потоков, включая замер | 8 | 128 | 8 |
+| Рабочий стол в этом тесте | Openbox и Vitro Panel | IceWM | Xfce |
+
+В этом запуске VitroOS заняла примерно на **56 МиБ меньше antiX** и на **448 МиБ меньше Mint**. Нулевой прирост занятых тиков означает, что короткий тест не разрешил нагрузку. Разница с Mint в один тик не позволяет ранжировать системы по CPU. Все три ISO загружены в QEMU/KVM с двумя vCPU, VirtIO VGA 1920×1080, без сети и с THP в режиме never. [Исходные показания и ограничения](docs/benchmarks/3.2.md).
+
+**Для компьютера с 512 МиБ** выбирайте обычный Lite. Он загрузился и занял 113,31 МиБ по оценке MemTotal − MemAvailable. Для браузера и локальных моделей потребуется дополнительная память. Режим toram переносит образ в память и проверен при 2 ГиБ.
+
+**Для привычной работы с файлами** в VitroOS есть F2, Delete с подтверждением, Ctrl+L и Ctrl+Shift+N. Проверено, что после переключения режима у проводника сохраняются PID и идентификатор окна. Сравнения удобства с участием пользователей Mint пока нет.
 
 ## Скриншоты
 
-Снимки сделаны в QEMU при загрузке Live ISO с двумя виртуальными ядрами и 1 ГиБ ОЗУ. В простое у VitroOS 3.1 Lite было занято около **121 МиБ** по оценке MemTotal − MemAvailable. Система также загрузилась с 512 МиБ ОЗУ. Для браузера и моделей потребуется больше памяти. [Методика и сравнительные замеры](docs/benchmarks/README.md).
+Сняты в QEMU/KVM из ISO 3.2 при 1 ГиБ памяти и двух vCPU. Для Glass использовался XRender. [Рабочий стол Lite](docs/screenshots/desktop.png) · [Рабочий стол Glass](docs/screenshots/glass.png)
 
 | Меню · Super | Быстрые настройки · Super+X |
 | --- | --- |
@@ -37,7 +54,7 @@
 
 ## Сборка ISO
 
-На Linux x86-64 понадобятся Git, Docker Engine и доступ к сети. Сборка запускает привилегированный контейнер. На первом запуске она загружает исходники и зависимости, компилирует ядро и две версии llama.cpp.
+Для полной сборки на Linux x86-64 нужны Git, Docker Engine, curl, dpkg-deb, tar, xz и сеть. [Подробности и проверенный способ получения релизного ISO](docs/BUILD.md). Сборка запускает привилегированный контейнер. На первом запуске она загружает исходники и зависимости, компилирует ядро и две версии llama.cpp.
 
 ```bash
 git clone https://github.com/Pressus1/vitro-os.git
@@ -45,13 +62,13 @@ cd vitro-os
 ./build.sh
 ```
 
-Образ появится в `output/vitro-os-3.1-amd64.iso`. Скрипт создаёт и проверяет файл SHA-256 рядом с ним. Для повторной проверки выполните команду из корня проекта.
+Образ появится в `output/vitro-os-3.2-amd64.iso`. Скрипт создаёт и проверяет файл SHA-256 рядом с ним. Для повторной проверки выполните команду из корня проекта.
 
 ```bash
-(cd output && sha256sum -c vitro-os-3.1-amd64.iso.sha256)
+(cd output && sha256sum -c vitro-os-3.2-amd64.iso.sha256)
 ```
 
-Чтобы ограничить число параллельных задач при компиляции ядра и движка, используйте `JOBS=2 ./build.sh`. Флаг `--clean` удаляет тома Docker `vitro-build3` и `vitro-k3`, включая закрытый ключ локального архива пакетов.
+Чтобы ограничить число параллельных задач при компиляции ядра и движка, используйте `JOBS=2 ./build.sh`. Флаг `--clean` удаляет тома Docker `vitro-build32` и `vitro-k32`, включая закрытый ключ локального архива пакетов.
 
 <details>
 <summary>Пересборка проводника после изменений в Rust</summary>
@@ -85,11 +102,11 @@ cd ../..
 
 | Компонент | Реализация |
 | --- | --- |
-| [linux-vitro](scripts/kernel.sh) | Linux 6.1 с конфигурацией Vitro, MGLRU, THP отключены по умолчанию с отдельным режимом madvise в GRUB и [ZRAM со сжатием zstd](config/zram.conf) |
-| [vitro-desktop](overlay/usr/local/bin/vitro-shell) | [Панель](apps/native/panel.cpp) на C++ / X11 и [меню](apps/native/menu.cpp) на GTK 3. Альтернативный режим Spatial Glass использует Python, GTK 3 и Picom |
+| [linux-vitro](scripts/kernel.sh) | Linux 6.1.194-vitro с MGLRU. THP отключены по умолчанию, в GRUB есть отдельный режим madvise. Включена [ZRAM со сжатием zstd](config/zram.conf) |
+| [vitro-desktop](overlay/usr/local/bin/vitro-shell) | [Панель](apps/native/panel.cpp) на C++ / X11 и [меню](apps/native/menu.cpp) на GTK 3. Spatial Glass использует GTK 3, Python, Picom и [модуль событий X11 на C++](apps/native/glass.cpp). Постоянного опроса через внешние команды нет |
 | [vitro-files](apps/vitro-files/src/main.rs) | Проводник на Rust с сеткой, списком, фильтром и предпросмотром |
 | [vitro-store, vitro-update и vitro-drivers](apps/native/store.cpp) | Интерфейс на C++ для APT, обновлений и просмотра PCI-устройств. Рекомендации по прошивкам для части устройств AMD, Intel и Realtek |
 | [vitro-ai](apps/native/ai.cpp) | llama.cpp на CPU с автоматическим выбором базовой сборки или AVX2 |
 | [MCP-сервер](overlay/usr/local/bin/vitro-mcp-server) | JSON-RPC 2.0 и [восемь системных навыков](overlay/etc/vitro/skills/registry.json) |
 
-[Скрипт упаковки](scripts/packages.sh) создаёт семь пакетов и подписывает локальный APT-архив в `/opt/vitro/packages`. Системные пакеты обновляются из репозиториев Debian. Для обновления собственных компонентов Vitro нужен новый архив.
+[Скрипт упаковки](scripts/packages.sh) создаёт семь пакетов и подписывает локальный APT-архив в `/opt/vitro/packages`. Системные пакеты обновляются из репозиториев Debian. Для обновления собственных компонентов Vitro нужен новый архив. [Список пакетов выпуска](docs/benchmarks/packages-3.2.tsv).
