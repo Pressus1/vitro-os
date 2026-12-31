@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 # Run in a Debian linux-source-6.1 tree. Retain the distribution kernel for recovery.
+if [[ -r /work/config/config-6.1.194-vitro ]]; then
+    cp /work/config/config-6.1.194-vitro .config
+else
 make x86_64_defconfig
 scripts/config --set-str LOCALVERSION "-vitro" --disable LOCALVERSION_AUTO --set-val NR_CPUS 256
 for option in SMP HIGH_RES_TIMERS NO_HZ_IDLE HZ_250 PREEMPT_VOLUNTARY CPU_FREQ_DEFAULT_GOV_SCHEDUTIL \
@@ -25,8 +28,10 @@ for option in HZ_1000 PREEMPT_NONE TRANSPARENT_HUGEPAGE_ALWAYS ZRAM_DEF_COMP_LZO
     scripts/config --disable "$option"
 done
 scripts/config --enable DEBUG_INFO_NONE
+fi
 make olddefconfig
-for option in OVERLAY_FS SQUASHFS_ZSTD ZRAM SMP MEMCG PSI BLK_DEV_LOOP BLK_DEV_SR VIRTIO_BLK; do
+[[ "$(make -s kernelrelease)" == 6.1.194-vitro ]]
+for option in OVERLAY_FS SQUASHFS_ZSTD ZRAM SMP MEMCG PSI LRU_GEN LRU_GEN_ENABLED TRANSPARENT_HUGEPAGE BLK_DEV_LOOP BLK_DEV_SR VIRTIO_BLK; do
     grep -Eq "^CONFIG_${option}=[ym]" .config || { echo "Missing $option"; exit 1; }
 done
 make -j"${JOBS:-6}" bzImage modules

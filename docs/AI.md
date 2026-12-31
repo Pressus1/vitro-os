@@ -27,3 +27,22 @@ vitro-ai --model "$HOME/Models/chat.gguf" -- -no-cnv -n 64 -p "Объясни, �
 ```
 
 Размер файла модели даёт только нижнюю оценку требований к памяти. Дополнительная память нужна для контекста и вычислений. Если система начинает активно использовать подкачку, закройте другие программы или выберите меньшую модель.
+
+## Проверка 3.2 в QEMU
+
+Обе сборки проверялись на [stories260K.gguf](https://huggingface.co/ggml-org/models/tree/main/tinyllamas). Это крошечная модель для проверки загрузки и декодирования. Качество ответов и скорость больших моделей этот тест не оценивает.
+
+```bash
+curl -fL https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf -o /tmp/test.gguf
+echo '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d  /tmp/test.gguf' | sha256sum -c -
+vitro-ai --model /tmp/test.gguf -- -p "Once upon" -n 8 --seed 42 --temp 0
+vitro-ai --portable --model /tmp/test.gguf -- -p "Once upon" -n 8 --seed 42 --temp 0
+```
+
+Vitro MCP принимает по одному JSON-RPC объекту на строку через stdin. Для проверки внутри Live выполните следующую команду.
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | vitro-mcp-server
+```
+
+Сервер работает с правами текущего пользователя. Подключайте только доверенные клиенты. Отдельные инструменты запускают приложения и меняют настройки рабочего стола.
