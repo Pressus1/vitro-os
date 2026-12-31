@@ -14,6 +14,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
+// All launches are asynchronous. Reap children from the existing GTK loop.
+fn launch(command: &mut Command) -> std::io::Result<()> {
+    let child = command.spawn()?;
+    let pid = gtk::glib::Pid(child.id() as i32);
+    gtk::glib::source::child_watch_add_local(pid, |_, _| {});
+    Ok(())
+}
+
 fn open_document(path: &Path) {
     let ext = path.extension().and_then(|v| v.to_str()).unwrap_or_default();
     let mut command = if ext.eq_ignore_ascii_case("deb") || ext.eq_ignore_ascii_case("appimage") {
@@ -23,8 +31,8 @@ fn open_document(path: &Path) {
     } else {
         Command::new("xdg-open")
     };
-    if let Err(e) = command.arg(path).spawn() {
-        let _ = Command::new("notify-send").args(["Vitro", &e.to_string()]).spawn();
+    if let Err(e) = launch(command.arg(path)) {
+        let _ = launch(Command::new("notify-send").args(["Vitro", &e.to_string()]));
     }
 }
 
@@ -907,7 +915,7 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
         b_copy.connect_clicked(move |_| {
             let clip = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
             clip.set_text(&p_str);
-            let _ = Command::new("notify-send").args(["Файлы Vitro", &format!("Путь скопирован: {}", p_str)]).spawn();
+            let _ = launch(Command::new("notify-send").args(["Файлы Vitro", &format!("Путь скопирован: {}", p_str)]));
         });
     }
     act_box.pack_start(&b_copy, false, false, 0);
@@ -917,7 +925,7 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
     {
         let dir = if entry.is_dir { entry.path.clone() } else { entry.path.parent().unwrap_or(Path::new("/")).to_path_buf() };
         b_term.connect_clicked(move |_| {
-            let _ = Command::new("xfce4-terminal").arg("--working-directory").arg(&dir).spawn();
+            let _ = launch(Command::new("xfce4-terminal").arg("--working-directory").arg(&dir));
         });
     }
     act_box.pack_start(&b_term, false, false, 0);
@@ -942,6 +950,7 @@ fn report_error(ui: &UiRefs, msg: &str) {
     let dlg = gtk::MessageDialog::new(Some(&ui.window), gtk::DialogFlags::MODAL,
         gtk::MessageType::Error, gtk::ButtonsType::Close, msg);
     dlg.run();
+    dlg.hide();
     dlg.close();
 }
 
@@ -951,11 +960,13 @@ fn text_input(ui: &UiRefs, title: &str, initial: &str) -> Option<String> {
     let field = gtk::Entry::new();
     field.set_width_chars(40);
     field.set_text(initial);
+    field.select_region(0, -1);
     dlg.set_default_response(gtk::ResponseType::Ok);
     field.set_activates_default(true);
     dlg.content_area().pack_start(&field, true, true, 12);
     dlg.show_all();
     let result = (dlg.run() == gtk::ResponseType::Ok).then(|| field.text().to_string());
+    dlg.hide();
     dlg.close();
     result
 }
@@ -985,6 +996,7 @@ fn trash_file(st: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, path: &Path) {
         gtk::MessageType::Question,gtk::ButtonsType::YesNo,
         &format!("Переместить «{}» в корзину?", path.file_name().unwrap_or_default().to_string_lossy()));
     let yes = dlg.run() == gtk::ResponseType::Yes;
+    dlg.hide();
     dlg.close();
     if yes {
         match gtk::gio::File::for_path(path).trash(gtk::gio::Cancellable::NONE) {
@@ -1183,7 +1195,7 @@ fn main() {
     trash.connect_clicked(move |_| {
         let path = gtk::glib::user_data_dir().join("Trash/files");
         if fs::create_dir_all(&path).is_ok() {
-            let _ = Command::new("pcmanfm").arg(&path).spawn();
+            let _ = launch(Command::new("pcmanfm").arg(&path));
         }
     });
     sidebar.pack_start(&trash, false, false, 0);
@@ -1192,7 +1204,7 @@ fn main() {
     more.style_context().add_class("vf-place");
     let file_state = Rc::clone(&state);
     more.connect_clicked(move |_| {
-        let _ = Command::new("pcmanfm").arg(&file_state.borrow().current_dir).spawn();
+        let _ = launch(Command::new("pcmanfm").arg(&file_state.borrow().current_dir));
     });
     sidebar.pack_start(&more, false, false, 0);
     // Disk usage glass card at bottom of sidebar (Spacedrive style)
