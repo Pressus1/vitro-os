@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VitroOS 3.2 — Spatial Frosted-Glass Command Lens (vitro-lens)
+VitroOS 3.3 — Spatial Frosted-Glass Command Lens (vitro-lens)
 Unified Spotlight with segmented filter tabs (Всё / Программы / Навыки / MCP),
 clean Russian labels (zero truncation), live keyboard navigation (↑↓/Tab/Enter/Esc),
 shortcut keycaps, and crisp Papirus icons.

@@ -1,32 +1,106 @@
 #!/bin/sh
-# One shell per X session. Super+G switches layouts without closing applications.
+# One owner per display. No polling: wait for the UI, or wake on a toggle.
+# FD 9 serializes requests, FD 8 belongs only to the sleeping supervisor.
 set -eu
 cfg="$HOME/.config/vitro-desktop"
-runtime="${XDG_RUNTIME_DIR:-$HOME/.cache}"
-mkdir -p "$runtime"
-pid="$runtime/vitro-shell-${DISPLAY##*:}.pid"
-exec 9>"$pid.lock"
-flock 9
-mode=lite
-if [ -r "$cfg" ]; then read -r mode <"$cfg" || mode=lite; fi
-if [ "${1:-}" = toggle ]; then
-    if [ "$mode" = glass ]; then mode=lite; else mode=glass; fi
-    printf '%s\n' "$mode" >"$cfg"
-    if [ -f "$pid" ]; then
-        read -r old <"$pid" || old=0
-        case "$old" in ''|*[!0-9]*|0|1) ;; *)
-            if grep -aqE '/vitro-(panel|shell)' "/proc/$old/cmdline" 2>/dev/null; then
-                kill "$old" 2>/dev/null || true
-            fi ;;
+run="${XDG_RUNTIME_DIR:-$HOME/.cache}/vitro-${DISPLAY##*:}"
+mkdir -pm 700 "$run" "$HOME/.config"
+exec 9>"$run/request.lock"
+flock -w 5 9 || { logger -t vitro-session "Тайм-аут переключения. Повторите Super+G."; exit 1; }
+exec 8>"$run/owner.lock"
+log() { logger -t vitro-session -- "$*" || printf '%s\n' "$*" >&2; }
+warn() {
+    log "$*"
+    notify-send -t 6000 "Рабочий стол Vitro" "$*" 8>&- 9>&- </dev/null >/dev/null 2>&1 &
+}
+read_mode() {
+    mode=lite
+    if [ -f "$cfg" ]; then
+        IFS= read -r mode <"$cfg" || :
+        case "$mode" in
+            lite|glass) ;;
+            *) mode=lite; log "Неизвестный режим в $cfg. Выбран Lite." ;;
         esac
     fi
+}
+save_mode() {
+    temp=$(mktemp "$cfg.XXXXXX") || return 1
+    if printf '%s\n' "$1" >"$temp" && mv -fT "$temp" "$cfg"; then return 0; fi
+    rm -f "$temp"
+    return 1
+}
+read_mode
+case "${1:-}" in
+    toggle)
+        if [ "$mode" = glass ]; then mode=lite; else mode=glass; fi
+        if ! save_mode "$mode"; then
+            warn "Не удалось записать режим. Проверьте свободное место и права на ~/.config."
+            exit 1
+        fi ;;
+    '') ;;
+    *) echo "vitro-session [toggle]" >&2; exit 2 ;;
+esac
+if ! flock -n 8; then
+    [ "${1:-}" = toggle ] || exit 0
+    owner=
+    read -r owner <"$run/owner.pid" || :
+    case "$owner" in ''|*[!0-9]*|0|1) owner=invalid ;; esac
+    # A stale PID alone must never be enough to signal another process.
+    if [ "/proc/$owner/fd/8" -ef "$run/owner.lock" ] && kill -USR1 "$owner"; then exit 0; fi
+    flock -w 1 8 || { warn "Сеанс не отвечает. Повторите Super+G."; exit 1; }
 fi
-echo $$ >"$pid"
-if [ "$mode" = glass ]; then
-    /usr/local/bin/vitro-picom-start 9>&- &
-    exec 9>&-
-    exec /usr/local/bin/vitro-shell
-fi
-/usr/local/bin/vitro-picom-start 9>&- || true
-exec 9>&-
-exec /usr/bin/vitro-panel
+
+child=
+switch=0
+stop_ui() {
+    if [ -n "$child" ]; then kill "$child" 2>/dev/null || :; fi
+}
+trap 'switch=1; stop_ui' USR1
+trap 'stop_ui; exit 0' TERM HUP INT
+echo $$ >"$run/owner.pid"
+
+failures=0
+while :; do
+    ui=/usr/bin/vitro-panel
+    if [ "$mode" = glass ]; then
+        ui=/usr/local/bin/vitro-shell
+        /usr/local/bin/vitro-picom-start 8>&- 9>&- &
+    elif [ -f "$run/picom.lock" ]; then
+        /usr/local/bin/vitro-picom-start stop 8>&- 9>&- || log "Не удалось остановить Picom."
+    fi
+    switch=0
+    read -r since _ </proc/uptime
+    # Journal output is bounded by the Live journald policy, including Python tracebacks.
+    # End only the panel when its parent is killed. Forked apps keep running.
+    if [ -S /run/systemd/journal/stdout ]; then
+        setpriv --pdeathsig TERM systemd-cat -t "vitro-$mode" "$ui" 8>&- 9>&- &
+    else
+        setpriv --pdeathsig TERM "$ui" 8>&- 9>&- 2>"$run/ui-error.log" &
+    fi
+    child=$!
+    flock -u 9
+    rc=0
+    wait "$child" || rc=$?
+    # A signal may interrupt wait before the old UI has finished terminating.
+    if [ "$switch" = 1 ]; then wait "$child" 2>/dev/null || :; fi
+    child=
+    flock 9
+    if [ "$switch" = 1 ]; then
+        read_mode
+        failures=0
+        continue
+    fi
+
+    read -r now _ </proc/uptime
+    if [ $((${now%.*} - ${since%.*})) -ge 15 ]; then failures=0; fi
+    failures=$((failures + 1))
+    log "$ui завершился, код $rc. Попытка восстановления $failures."
+    if [ "$mode" = glass ]; then
+        mode=lite
+        save_mode lite || log "Не удалось сохранить Lite в $cfg."
+        warn "Glass остановлен. Восстановлен режим Lite. Откройте настройки эффектов перед повтором."
+    elif [ "$failures" -ge 3 ]; then
+        warn "Панель не запускается. Нажмите Super+T и выполните sudo journalctl -b -t vitro-lite -t vitro-session."
+        exit 1
+    fi
+done

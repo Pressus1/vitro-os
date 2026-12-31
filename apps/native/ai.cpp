@@ -49,7 +49,12 @@ int main(int argc, char **argv) {
     if (dry) return 0;
     error_code ec;
     auto size = filesystem::file_size(model, ec);
-    if (ec || !filesystem::is_regular_file(model,ec)) { cerr << "Нет модели " << model << endl; return 1; }
+    if (ec || !filesystem::is_regular_file(model,ec)) { cerr << "Нет модели " << model << ". Выберите файл GGUF через Super+A или укажите --model." << endl; return 1; }
+    if (available > 0 && available < 480 && long(size >> 20) + 160 > available) {
+        cerr << "Недостаточно памяти. Доступно " << available << " МиБ. Выберите модель меньше "
+             << max(0L,available-160) << " МиБ или закройте приложения.\n";
+        return 3;
+    }
     if (available < long(size >> 20) + 200)
         cerr << "Мало памяти. Закройте другие программы или выберите меньшую модель.\n";
     string t = to_string(threads);

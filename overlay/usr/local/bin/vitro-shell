@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VitroOS 3.2.1 — Unified Spatial Glass Shell (vitro-shell)
+VitroOS 3.3 — Unified Spatial Glass Shell (vitro-shell)
 4 cohesive frosted-glass surfaces in one lightweight process:
   1. Left Vertical Glass Spine (Apps with live running-glow indicator, Workspaces, RU/EN, Power)
   2. Top-Right Telemetry Glass Island (Cairo RAM Ring, Open Windows, Quick Control Popover toggle, Clock)
@@ -283,6 +283,8 @@ class RamArcGauge(Gtk.DrawingArea):
         self.connect("draw", self._on_draw)
 
     def update_mem(self, used_mb, total_mb):
+        if self.used_mb == used_mb and self.total_mb == total_mb:
+            return
         self.used_mb = used_mb
         self.total_mb = max(1, total_mb)
         self.queue_draw()
@@ -327,7 +329,7 @@ class VitroSpatialShell:
         self.build_island()
         self.build_desk_card()
 
-        GLib.timeout_add_seconds(2, self.refresh_telemetry)
+        GLib.timeout_add_seconds(6, self.refresh_telemetry)
         self.native = ctypes.CDLL("/usr/lib/vitro/glass.so")
         watcher = ctypes.CFUNCTYPE(None, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_char_p)
         self.on_state = watcher(self.update_state)
@@ -364,7 +366,7 @@ class VitroSpatialShell:
             (["firefox-esr", "web-browser"], "Браузер (Super+B)", ["firefox-esr"], "firefox-esr"),
             (["utilities-terminal", "xfce4-terminal"], "Терминал (Super+T)", ["xfce4-terminal"], "xfce4-terminal"),
             (["accessories-text-editor", "mousepad"], "Заметки", ["mousepad"], "mousepad"),
-            (["preferences-system", "applications-system"], "Студия Vitro 3.2.1 (Super+I)", ["/usr/local/bin/vitro-studio"], "vitro-studio"),
+            (["preferences-system", "applications-system"], "Студия Vitro 3.3 (Super+I)", ["/usr/local/bin/vitro-studio"], "vitro-studio"),
         ]
         for icons, tip, cmd, proc_pat in apps:
             btn = Gtk.Button()
@@ -467,7 +469,7 @@ class VitroSpatialShell:
         vb.set_margin_top(14); vb.set_margin_bottom(14); vb.set_margin_start(16); vb.set_margin_end(16)
         qp.add(vb)
 
-        hdr = Gtk.Label(label="БЫСТРЫЙ ПУЛЬТ VITRO 3.2.1")
+        hdr = Gtk.Label(label="БЫСТРЫЙ ПУЛЬТ VITRO 3.3")
         hdr.set_xalign(0); hdr.get_style_context().add_class("desk-brand")
         vb.pack_start(hdr, False, False, 0)
 
@@ -508,7 +510,7 @@ class VitroSpatialShell:
         self.desk.add(root)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        brand = Gtk.Label(label="VITRO OS 3.2.1  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
+        brand = Gtk.Label(label="VITRO OS 3.3  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
         mcp = Gtk.Label(label="● MCP + 8 НАВЫКОВ"); mcp.get_style_context().add_class("mcp-badge")
         self.col_btn = Gtk.Button(label="−"); self.col_btn.get_style_context().add_class("mini-toggle")
         self.col_btn.set_tooltip_text("Свернуть / развернуть карточку")
@@ -537,7 +539,7 @@ class VitroSpatialShell:
             grid.attach(b, idx % 3, idx // 3, 1, 1)
         self.desk_body.pack_start(grid, False, False, 0)
 
-        keys = Gtk.Label(label="Super — Линза  ·  Alt+Shift — RU/EN  ·  Super+←/→ — Сплит  ·  Super+I — Студия")
+        keys = Gtk.Label(label="Super+R — Линза  ·  Alt+Shift — RU/EN  ·  Super+←/→ — Сплит  ·  Super+I — Студия")
         keys.set_xalign(0); keys.get_style_context().add_class("desk-keys")
         self.desk_body.pack_start(keys, False, False, 0)
         root.pack_start(self.desk_body, False, False, 0)
@@ -549,6 +551,8 @@ class VitroSpatialShell:
         self.desk_collapsed = not self.desk_collapsed
         self.desk_body.set_visible(not self.desk_collapsed)
         self.col_btn.set_label("+" if self.desk_collapsed else "−")
+        if not self.desk_collapsed:
+            self.refresh_telemetry()
         self.desk.resize(1, 1)
         GLib.idle_add(self._position_desk)
 
@@ -581,8 +585,9 @@ class VitroSpatialShell:
 
         used, total, sw_used, sw_total = get_mem_stats()
         self.ram_gauge.update_mem(used, total)
+        if self.desk_collapsed:
+            return True
         self.desk_stats.set_text(f"ОЗУ: {used} МБ из {total} МБ  ·  ZRAM (zstd): {sw_used}/{sw_total} МБ  ·  Debian 12")
-        self._position_island()
         return True
 
 

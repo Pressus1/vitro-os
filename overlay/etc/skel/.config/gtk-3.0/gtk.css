@@ -1,4 +1,4 @@
-/* VitroOS 2.0 — Bespoke Smoked Obsidian & Champagne-Pearl GTK3 Theme */
+/* VitroOS 3.3 — Bespoke Smoked Obsidian & Champagne-Pearl GTK3 Theme */
 @define-color vitro_bg #0B0C10;
 @define-color vitro_surface #13141A;
 @define-color vitro_border rgba(255, 248, 235, 0.12);
@@ -35,7 +35,7 @@ button {
     background-image: none;
     background-color: rgba(255, 250, 240, 0.06);
     color: @vitro_text;
-    transition: all 140ms ease;
+    transition: none;
 }
 
 button:hover {
@@ -83,3 +83,17 @@ scrollbar slider {
 scrollbar slider:hover {
     background-color: rgba(229, 184, 122, 0.65);
 }
+
+/* Shared launchers and application centre. Keep keyboard focus distinct. */
+window.vitro-surface { background-color: #121418; border: 1px solid #554b3b; }
+.vitro-surface button, .vitro-surface entry {
+    background-image: none; background-color: #21252b; color: #f5efe5;
+    border: 1px solid #373b41; padding: 10px 12px; box-shadow: none;
+}
+.vitro-surface button:hover { background-color: #263d39; border-color: #568e84; }
+.vitro-surface button:focus, .vitro-surface entry:focus { border-color: #80e5cd; }
+.vitro-surface button.suggested-action { background-color: #f2c88a; color: #1b1812; border-color: #f2c88a; font-weight: bold; }
+.vitro-surface button.suggested-action:hover { background-color: #ffdda6; }
+.vitro-caption { color: #b7c0c6; font-size: 12px; }
+.vitro-section { color: #80e5cd; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+.vitro-surface button:disabled { background-color: #191c21; color: #91979b; }

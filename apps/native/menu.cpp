@@ -13,6 +13,7 @@ struct Action {
 static vector<Action> actions;
 static GtkWidget *grid,*searchBox,*windowUI,*footer;
 static Action *first=nullptr;
+static GList *list=nullptr;
 static string folded(const string& s){
     auto text=g_utf8_casefold(s.c_str(),-1);
     string result=text;g_free(text);return result;
@@ -23,7 +24,8 @@ static void activate(Action* action){
     if(action->app)g_app_info_launch(action->app,nullptr,nullptr,&error);
     else g_spawn_command_line_async(action->cmd.c_str(),&error);
     if(error){
-        gtk_label_set_text(GTK_LABEL(footer),error->message);
+        g_warning("Launch: %s",error->message);
+        gtk_label_set_text(GTK_LABEL(footer),"Приложение недоступно. Проверьте установку через Super+A.");
         g_error_free(error);
     }else gtk_main_quit();
 }
@@ -31,6 +33,17 @@ static void update(){
     auto query=folded(gtk_entry_get_text(GTK_ENTRY(searchBox)));
     gtk_container_foreach(GTK_CONTAINER(grid),[](GtkWidget* w,gpointer){gtk_widget_destroy(w);},nullptr);
     first=nullptr;
+    // Defer reading .desktop files until search is actually used.
+    if(!query.empty() && !list){
+        list=g_app_info_get_all();
+        for(auto it=list;it;it=it->next){
+            auto app=G_APP_INFO(it->data);
+            if(!g_app_info_should_show(app))continue;
+            auto name=g_app_info_get_display_name(app);
+            auto exe=g_app_info_get_executable(app);
+            if(name && exe)actions.push_back({name,"application-x-executable","",exe,app});
+        }
+    }
     int count=0;
     for(auto &a:actions){
         if(query.empty() && (a.app || a.searchOnly))continue;
@@ -79,7 +92,7 @@ int main(int argc,char **argv){
         {"Не беспокоить","preferences-desktop-notification","vitro-skill run focus-mode","уведомления фокус"},
         {"Снимок области","applets-screenshooter","vitro-screenshot area","скриншот"},
         {"Задачи и память","utilities-system-monitor","xfce4-terminal -x htop","процессы озу ram"},
-        {"Обновления","system-software-update","xfce4-terminal --hold -x vitro-update","пакеты"},
+        {"Обновления","system-software-update","vitro-store updates","пакеты"},
         {"Драйверы","computer","xfce4-terminal --hold -x vitro-drivers","оборудование"},
         {"Заблокировать","system-lock-screen","vitro-lock","пароль"},
         {"Выключение","system-shutdown","vitro-power","питание выход"}
@@ -88,14 +101,6 @@ int main(int argc,char **argv){
     for(auto a:quick?apps:settings){
         if(a.name=="Выключение")continue;
         a.searchOnly=true;actions.push_back(a);
-    }
-    auto list=g_app_info_get_all();
-    for(auto it=list;it;it=it->next){
-        auto app=G_APP_INFO(it->data);
-        if(!g_app_info_should_show(app))continue;
-        auto name=g_app_info_get_display_name(app);
-        auto executable=g_app_info_get_executable(app);
-        if(name && executable)actions.push_back({name,"application-x-executable","",executable,app});
     }
     windowUI=gtk_window_new(GTK_WINDOW_TOPLEVEL);
     auto win=GTK_WINDOW(windowUI);
@@ -107,14 +112,7 @@ int main(int argc,char **argv){
     GdkRectangle area{0,0,800,600};
     if(monitor)gdk_monitor_get_workarea(monitor,&area);
     gtk_window_set_default_size(win,min(550,area.width-12),min(quick?530:470,area.height-16));
-    auto css=gtk_css_provider_new();
-    gtk_css_provider_load_from_data(css,R"(
-    window {background:#17191c;color:#f5efe5;border:1px solid #736146;}
-    button,entry {background-image:none;background-color:#24272c;color:#f4f0e9;border:1px solid #34383d;border-radius:10px;padding:11px;box-shadow:none;}
-    button:hover,button:focus {background-color:#324841;border-color:#76ceba;}
-    entry:focus {border-color:#e4bb82;}
-    )",-1,nullptr);
-    gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    gtk_style_context_add_class(gtk_widget_get_style_context(windowUI),"vitro-surface");
     auto box=gtk_box_new(GTK_ORIENTATION_VERTICAL,12);gtk_container_set_border_width(GTK_CONTAINER(box),18);
     gtk_container_add(GTK_CONTAINER(win),box);
     auto head=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);

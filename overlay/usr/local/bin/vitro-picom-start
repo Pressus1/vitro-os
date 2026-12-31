@@ -1,21 +1,59 @@
 #!/bin/sh
-# A late start requested by Studio must not add a compositor to Lite.
+# Limit compositor changes to the current display and a process we launched.
 set -eu
-runtime="${XDG_RUNTIME_DIR:-$HOME/.cache}"
-mkdir -p "$runtime"
-exec 8>"$runtime/vitro-picom.lock"
-flock 8
-pkill -u "$(id -u)" -x picom 2>/dev/null || true
-[ "$(cat "$HOME/.config/vitro-desktop" 2>/dev/null || echo lite)" = glass ] || exit 0
-mode=$(cat "$HOME/.config/vitro-glass-mode" 2>/dev/null || echo standard)
-[ "$mode" != off ] || exit 0
-sleep .15
-conf="$HOME/.config/picom"
-if [ "$mode" != lite ] && glxinfo -B 2>/dev/null | grep -q 'Accelerated: yes'; then
-    if picom --experimental-backends --config "$conf/picom.conf" -b 8>&- >"$runtime/vitro-glx.log" 2>&1; then
-        sleep .35
-        pgrep -u "$(id -u)" -x picom >/dev/null && exit 0
-    fi
+run="${XDG_RUNTIME_DIR:-$HOME/.cache}/vitro-${DISPLAY##*:}"
+mkdir -pm 700 "$run"
+pidfile="$run/picom.pid"
+exec 8>"$run/picom.lock"
+flock -w 4 8 || { logger -t vitro-picom "Композитор занят. Повторите смену эффекта."; exit 1; }
+managed() {
+    [ -s "$pidfile" ] || return 1
+    read -r pid <"$pidfile" || return 1
+    case "$pid" in ''|*[!0-9]*|0|1) return 1 ;; esac
+    [ "/proc/$pid/exe" -ef /usr/bin/picom ] &&
+        grep -Fzxq -- "$pidfile" "/proc/$pid/cmdline" 2>/dev/null
+}
+if managed; then
+    kill "$pid" 2>/dev/null || :
+    tries=0
+    while managed; do
+        tries=$((tries+1))
+        if [ "$tries" -gt 20 ]; then
+            logger -t vitro-picom "Picom не завершился за 400 мс. Повторный запуск отменён."
+            exit 1
+        fi
+        sleep .02
+    done
 fi
-# No GLX, no VSync dependency and no Kawase blur on software rendering.
-picom --config "$conf/xrender.conf" -b 8>&- >"$runtime/vitro-xrender.log" 2>&1
+rm -f "$pidfile"
+[ "${1:-}" != stop ] || exit 0
+desktop=lite
+if [ -f "$HOME/.config/vitro-desktop" ]; then
+    read -r desktop <"$HOME/.config/vitro-desktop" || :
+fi
+[ "$desktop" = glass ] || exit 0
+mode=standard
+if [ -f "$HOME/.config/vitro-glass-mode" ]; then
+    read -r mode <"$HOME/.config/vitro-glass-mode" || :
+fi
+[ "$mode" != off ] || exit 0
+conf="$HOME/.config/picom"
+start() {
+    backend=$1
+    shift
+    picom "$@" --write-pid-path "$pidfile" -b 8>&- >"$run/$backend.log" 2>&1 || return 1
+    sleep .10
+    managed
+}
+# Skip the GLX probe on small machines and for the explicitly light profile.
+read -r _ total _ </proc/meminfo
+if [ "$mode" != lite ] && [ "$total" -gt 524288 ] &&
+    timeout 2 glxinfo -B 2>/dev/null | grep -q 'Accelerated: yes'; then
+    if start glx --experimental-backends --config "$conf/picom.conf"; then exit 0; fi
+    logger -t vitro-picom "Ошибка GLX. Пробуем XRender. Подробности в $run/glx.log."
+fi
+if ! start xrender --config "$conf/xrender.conf"; then
+    logger -t vitro-picom "Ошибка XRender. Подробности в $run/xrender.log."
+    notify-send -t 6000 "Эффекты отключены" "Проверьте ~/.config/picom/xrender.conf или вернитесь в Lite через Super+G." 8>&- || :
+    exit 1
+fi

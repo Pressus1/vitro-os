@@ -1,36 +1,49 @@
 #!/bin/sh
-# VitroOS 2.0 — Spatial Glass Autostart (Unified vitro-shell, Ultra-Low RAM)
+export LANG=ru_RU.UTF-8 LC_ALL=ru_RU.UTF-8 LC_TIME=ru_RU.UTF-8 NO_AT_BRIDGE=1
+run="${XDG_RUNTIME_DIR:-$HOME/.cache}/vitro-${DISPLAY##*:}"
+mkdir -pm 700 "$run" || exit 1
+warn() { logger -t vitro-autostart -- "$*" || printf '%s\n' "$*" >&2; }
 
-export LANG=ru_RU.UTF-8
-export LC_ALL=ru_RU.UTF-8
-export LC_TIME=ru_RU.UTF-8
-export NO_AT_BRIDGE=1
+# xcape is a daemon and keeps FD 7 until it leaves the X session.
+# Parallel autostarts must not launch multiple wallpaper decoders on low RAM.
+exec 7>"$run/xcape.lock"
+flock -n 7 || exit 0
 
-# 1. Dual keyboard layout (US + RU, Alt+Shift toggle)
-setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle" &
+# Apply keyboard state before the session and hotkeys subscribe to XKB.
+setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle" || warn "Не удалось настроить Alt+Shift. Проверьте раскладку."
 
-# 2. Optimal resolution detection
-if command -v xrandr >/dev/null 2>&1; then
-    OUTPUT=$(xrandr --query | awk '/ connected/{print $1; exit}')
-    if [ -n "$OUTPUT" ]; then
-        if xrandr --query | grep -q "1920x1080"; then
-            xrandr --output "$OUTPUT" --mode 1920x1080 2>/dev/null || true
-        elif xrandr --query | grep -q "1366x768"; then
-            xrandr --output "$OUTPUT" --mode 1366x768 2>/dev/null || true
-        elif xrandr --query | grep -q "1280x720"; then
-            xrandr --output "$OUTPUT" --mode 1280x720 2>/dev/null || true
-        fi
+# Query modes once. Do not select a resolution advertised only on another output.
+if modes=$(xrandr --query); then
+    choice=$(printf '%s\n' "$modes" | awk '
+        /^[^ ]/ {
+            if (out) exit
+            if ($2=="connected") out=$1
+        }
+        out && /^ / && ($1=="1920x1080" || $1=="1366x768" || $1=="1280x720") {
+            if (($1+0)>best) { best=$1+0; mode=$1; active=($0~/\*/) }
+        }
+        END {if (mode && !active) print out,mode}
+    ')
+    if [ -n "$choice" ]; then
+        xrandr --output "${choice% *}" --mode "${choice#* }" ||
+            warn "Не удалось применить разрешение. Откройте Super+X → Экран."
     fi
-fi
-
-# 3. Sculptural Glass Wallpaper (default: Eclipse)
-WALLPAPER_CFG="$HOME/.config/vitro-wallpaper"
-if [ -f "$WALLPAPER_CFG" ] && [ -f "$(cat "$WALLPAPER_CFG")" ]; then
-    feh --no-fehbg --bg-fill "$(cat "$WALLPAPER_CFG")" &
 else
-    feh --no-fehbg --bg-fill /usr/share/backgrounds/vitro/vitro-eclipse.jpg &
+    warn "Монитор не определён. Оставлено исходное разрешение."
 fi
 
-# Notifications and audio are activated by D-Bus and user sockets on demand.
+xcape -e 'Super_L=Alt_L|F1' || warn "Клавиша Super недоступна. Для меню нажмите Alt+F1."
+exec 7>&-
 vitro-session &
-xcape -e 'Super_L=Alt_L|F1' &
+
+wall_cfg="$HOME/.config/vitro-wallpaper"
+wall=
+if [ -f "$wall_cfg" ]; then IFS= read -r wall <"$wall_cfg" || :; fi
+(
+    if [ -n "$wall" ]; then
+        if [ -f "$wall" ] && feh --no-fehbg --bg-fill -- "$wall"; then exit 0; fi
+        warn "Обои недоступны. Выберите другой файл в Студии."
+    fi
+    feh --no-fehbg --bg-fill /usr/share/backgrounds/vitro/vitro-eclipse.jpg ||
+        warn "Стандартные обои недоступны. Проверьте пакет vitro-desktop."
+) &

@@ -1,58 +1,165 @@
 #!/bin/sh
-# VitroOS 1.0 — Zero-Idle-RAM Glass Network / Wi-Fi Manager (nmcli + rofi)
-THEME="$HOME/.config/rofi/vitro-power.rasi"
+# On demand only. Credentials and SSIDs stay inside NetworkManager's clients.
+mode=${1:-status}
+theme="$HOME/.config/rofi/vitro-power.rasi"
+state="Нет подключения"
+hint="Выберите подключение или откройте настройки профиля."
+wifi=no
+wired=no
+linked=no
+cable=0
 
-case "${1:-status}" in
-    status)
-        if ! command -v nmcli >/dev/null 2>&1; then
-            echo "Сеть"
-            exit 0
-        fi
-        ACTIVE=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -n1)
-        if [ -z "$ACTIVE" ]; then
-            echo "Нет сети"
-        else
-            TYPE=$(echo "$ACTIVE" | cut -d: -f1)
-            NAME=$(echo "$ACTIVE" | cut -d: -f3)
-            if [ "$TYPE" = "wifi" ]; then
-                echo "Wi-Fi: ${NAME}"
-            else
-                echo "Сеть: LAN"
-            fi
-        fi
-        ;;
-    menu)
-        if ! command -v nmcli >/dev/null 2>&1; then
-            notify-send "Сеть" "NetworkManager не запущен"
-            exit 0
-        fi
-        LIST=$(nmcli -t -f SSID,SIGNAL,SECURITY dev wifi list --rescan auto 2>/dev/null | \
-            awk -F: '$1 != "" {printf "📶  %s  (%s%%)  %s\n", $1, $2, $3}' | head -n 12)
-        MENU=$(printf "⚙  Настройки соединений (GUI)\n↻  Обновить список Wi-Fi\n%s" "$LIST")
-        CHOICE=$(printf "%s\n" "$MENU" | rofi -dmenu -i -p "Сеть" -theme "$THEME")
-        [ -z "$CHOICE" ] && exit 0
-        case "$CHOICE" in
-            *"Настройки соединений"*)
-                nm-connection-editor &
-                ;;
-            *"Обновить список"*)
-                nmcli dev wifi rescan 2>/dev/null || true
-                exec "$0" menu
-                ;;
-            *)
-                SSID=$(echo "$CHOICE" | sed 's/^📶  //; s/  ([0-9]*%).*$//')
-                if nmcli dev wifi connect "$SSID" 2>/dev/null; then
-                    notify-send "Wi-Fi подключён" "$SSID"
-                else
-                    PASS=$(rofi -dmenu -password -p "Пароль для $SSID" -theme "$THEME")
-                    [ -z "$PASS" ] && exit 0
-                    if nmcli dev wifi connect "$SSID" password "$PASS" 2>/dev/null; then
-                        notify-send "Wi-Fi подключён" "$SSID"
-                    else
-                        notify-send -u critical "Ошибка Wi-Fi" "Не удалось подключиться к $SSID"
-                    fi
+nm() {
+    LC_ALL=C nmcli -c no -w 5 "$@"
+}
+
+snapshot() {
+    if ! command -v nmcli >/dev/null 2>&1; then
+        state="Нет клиента NetworkManager"
+        hint="Установите пакет network-manager или загрузите штатный образ VitroOS."
+        return 4
+    fi
+    rows=$(nm -t -e no -f TYPE,STATE,DEVICE device status 2>/dev/null) || {
+        state="NetworkManager недоступен"
+        hint="Проверьте службу командой systemctl status NetworkManager. Для запуска выполните sudo systemctl start NetworkManager."
+        return 3
+    }
+    while IFS=: read -r kind status dev; do
+        case "$kind" in
+            wifi) wifi=yes ;;
+            ethernet)
+                wired=yes
+                # NM can retain "connected" for several seconds after unplug.
+                if [ -r "/sys/class/net/$dev/carrier" ]; then
+                    read -r carrier 2>/dev/null <"/sys/class/net/$dev/carrier" || carrier=0
+                    [ "$carrier" = 1 ] || continue
                 fi
-                ;;
+                cable=1 ;;
+            loopback|iptunnel|wifi-p2p) continue ;;
         esac
-        ;;
+        case "$status" in
+            connected*)
+                linked=yes
+                case "$kind" in
+                    wifi) state="Wi-Fi подключён" ;;
+                    ethernet) state="Кабель подключён" ;;
+                    *) state="Локальное подключение" ;;
+                esac ;;
+        esac
+    done <<END
+$rows
+END
+    if [ "$linked" = yes ]; then
+        hint="Локальное соединение активно. Доступ в интернет отдельно не проверялся."
+    elif [ "$wired" = no ] && [ "$wifi" = no ]; then
+        state="Нет сетевого адаптера"
+        hint="Подключите адаптер и выполните vitro-drivers для проверки драйвера PCI."
+    elif [ "$wired" = yes ] && [ "$cable" = 0 ]; then
+        state="Кабель отключён"
+        hint="Подключите кабель или выберите доступную сеть Wi-Fi."
+    fi
+    return 0
+}
+
+diagnose() {
+    printf '%s\n%s\n' "$state" "$hint"
+    [ "$rc" = 0 ] || return "$rc"
+    if [ "$wifi" = no ]; then
+        echo "Wi-Fi-адаптер не обнаружен. Проверьте драйвер, USB-порт или настройки виртуальной машины."
+    elif [ "$(nm radio wifi 2>/dev/null)" = disabled ]; then
+        echo "Wi-Fi выключен. Включите его в меню сети или проверьте выключатель на устройстве."
+    fi
+    info=$(nm -t -e no -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.DRIVER,GENERAL.FIRMWARE-MISSING,IP4.ADDRESS,IP4.GATEWAY,IP6.GATEWAY device show) || {
+        echo "Не удалось получить параметры. Проверьте службу NetworkManager и повторите попытку." >&2
+        return 3
+    }
+    gateway=no
+    while IFS=: read -r key value; do
+        case "$key" in
+            GENERAL.DEVICE) dev=$value ;;
+            GENERAL.TYPE) kind=$value ;;
+            GENERAL.DRIVER)
+                case "$kind" in
+                    ethernet|wifi) printf '\n%s · %s · драйвер %s\n' "$dev" "$kind" "${value:-не определён}" ;;
+                esac ;;
+            GENERAL.FIRMWARE-MISSING)
+                if [ "$value" = yes ]; then
+                    echo "Для $dev отсутствует прошивка. Подключите кабель и запустите vitro-drivers для подбора пакета."
+                fi ;;
+            IP4.ADDRESS*)
+                if [ "$kind" != loopback ]; then printf 'Адрес IPv4  %s\n' "$value"; fi ;;
+            IP4.GATEWAY|IP6.GATEWAY)
+                if [ -n "$value" ] && [ "$value" != -- ]; then
+                    gateway=yes
+                    printf 'Шлюз  %s\n' "$value"
+                fi ;;
+        esac
+    done <<END
+$info
+END
+    if [ "$linked" = yes ] && [ "$gateway" = no ]; then
+        echo "Шлюз не указан. Если нужен интернет, проверьте DHCP и настройки маршрутов в профиле подключения."
+    fi
+    return 0
+}
+
+fail() {
+    printf '%s\n' "$1" >&2
+    if command -v logger >/dev/null 2>&1; then
+        logger -t vitro-wifi -p user.err -- "$1"
+    fi
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u critical "Сеть" "$1"
+    fi
+    exit 1
+}
+
+menu() {
+    # Never parse network names or use passwords as shell arguments. nmtui
+    # supplies credentials directly to NetworkManager, including after retry.
+    if ! command -v rofi >/dev/null 2>&1; then
+        xfce4-terminal --hold -x vitro-wifi diagnose || fail "Установите rofi или запустите vitro-wifi diagnose в терминале."
+        return
+    fi
+    set -- -dmenu -i -no-custom -format i -p "Сеть"
+    if [ -r "$theme" ]; then set -- "$@" -theme "$theme"; fi
+    choices="$state · Проверить"
+    if [ "$rc" = 0 ]; then
+        choices="$choices
+Выбрать подключение
+Настроить профили
+Проверить драйверы"
+        if [ "$wifi" = yes ] && [ "$(nm radio wifi 2>/dev/null)" = disabled ]; then
+            choices="$choices
+Включить Wi-Fi"
+        fi
+    fi
+    selection=$(printf '%s\n' "$choices" | rofi "$@") || {
+        [ "$?" = 1 ] && return 0
+        fail "Не удалось открыть список. Запустите vitro-wifi diagnose в терминале."
+    }
+    case "$selection" in
+        0) xfce4-terminal --hold -x vitro-wifi diagnose ;;
+        1)
+            command -v nmtui-connect >/dev/null 2>&1 ||
+                fail "Нет клиента nmtui. Выберите «Настроить профили» и проверьте пакет network-manager."
+            xfce4-terminal -x nmtui-connect ;;
+        2) nm-connection-editor ;;
+        3) xfce4-terminal --hold -x vitro-drivers ;;
+        4)
+            nm radio wifi on || fail "Не удалось включить Wi-Fi. Проверьте аппаратный выключатель и права на управление сетью."
+            exec "$0" menu ;;
+        *) return 0 ;;
+    esac || fail "Не удалось открыть настройки. Запустите nmtui в терминале и проверьте пакет network-manager."
+}
+
+rc=0
+case "$mode" in
+    status|diagnose|menu) snapshot || rc=$? ;;
+    *) echo "Доступные команды — vitro-wifi status, diagnose или menu." >&2; exit 2 ;;
+esac
+case "$mode" in
+    status) printf '%s\n' "$state"; exit "$rc" ;;
+    diagnose) diagnose ;;
+    menu) menu ;;
 esac

@@ -300,7 +300,8 @@ struct AppState {
     show_hidden: bool,
     grid_mode: bool,
     filter: String,
-    entries: Vec<FileEntry>,
+    catalog: Vec<Listing>,
+    page: usize,
     last_click: Option<(PathBuf, u32)>,
     selected_path: Option<PathBuf>,
 }
@@ -587,32 +588,41 @@ fn load_glass_icon(kind: IconKind, size: i32) -> gtk::Widget {
     area.upcast()
 }
 
-fn read_entries(dir: &Path, show_hidden: bool, filter: &str) -> Vec<FileEntry> {
+const PAGE: usize = 48;
+struct Listing {
+    path: PathBuf,
+    key: String,
+    is_dir: bool,
+}
+
+fn read_entries(dir: &Path, show_hidden: bool) -> std::io::Result<Vec<Listing>> {
     let mut list = Vec::new();
-    let flt = filter.trim().to_lowercase();
-    if let Ok(rd) = fs::read_dir(dir) {
-        for item in rd.flatten() {
-            let name = item.file_name().to_string_lossy().to_string();
-            if !show_hidden && name.starts_with('.') {
-                continue;
-            }
-            if !flt.is_empty() && !name.to_lowercase().contains(&flt) {
-                continue;
-            }
-            let path = item.path();
-            let meta = fs::metadata(&path).ok();
-            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-            let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-            let mode = meta.as_ref().map(|m| m.permissions().mode()).unwrap_or(0);
-            list.push(FileEntry { name, path, is_dir, size, mode });
-        }
+    for item in fs::read_dir(dir)? {
+        let item = item?;
+        let key = item.file_name().to_string_lossy().to_lowercase();
+        if !show_hidden && key.starts_with('.') { continue; }
+        let path = item.path();
+        let is_dir = match item.file_type() {
+            Ok(t) if !t.is_symlink() => t.is_dir(),
+            _ => path.is_dir(),
+        };
+        list.push(Listing { key, path, is_dir });
     }
-    list.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
-    list
+    list.sort_unstable_by(|a,b| b.is_dir.cmp(&a.is_dir)
+        .then_with(|| a.key.cmp(&b.key)).then_with(|| a.path.cmp(&b.path)));
+    Ok(list)
+}
+
+fn advice(error: &std::io::Error) -> String {
+    use std::io::ErrorKind::*;
+    let text = match error.kind() {
+        AlreadyExists => "Это имя уже занято. Выберите другое имя.",
+        PermissionDenied => "Доступ запрещён. Проверьте права или выберите домашнюю папку.",
+        NotFound => "Объект больше не доступен. Обновите список клавишей F5.",
+        _ if error.raw_os_error() == Some(libc::ENOSPC) => "Свободное место закончилось. Освободите место и повторите.",
+        _ => "Операция не выполнена. Проверьте диск и права доступа.",
+    };
+    format!("{}\n{}",text,error)
 }
 
 struct UiRefs {
@@ -625,17 +635,84 @@ struct UiRefs {
     places_btns: Vec<(PathBuf, gtk::Button)>,
     disk_bar: gtk::ProgressBar,
     disk_lbl: gtk::Label,
+    highlight: RefCell<Option<gtk::Button>>,
 }
 
 fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
-    let (cur_dir, entries, selected_path, grid_mode) = {
-        let mut st = state.borrow_mut();
-        st.entries = read_entries(&st.current_dir, st.show_hidden, &st.filter);
-        // Auto-select first item so Inspector is immediately useful on arrival
-        if st.selected_path.as_ref().map(|p| !st.entries.iter().any(|e| &e.path == p)).unwrap_or(true) {
-            st.selected_path = st.entries.first().map(|e| e.path.clone());
+    let scanned = {
+        let st=state.borrow();
+        read_entries(&st.current_dir, st.show_hidden)
+    };
+    match scanned {
+        Ok(items) => state.borrow_mut().catalog = items,
+        Err(e) => {
+            state.borrow_mut().catalog.clear();
+            render_page(state,ui);
+            ui.status_left.set_text("Не удалось прочитать папку. F5 — повторить");
+            return report_error(ui,&advice(&e));
         }
-        (st.current_dir.clone(), st.entries.clone(), st.selected_path.clone(), st.grid_mode)
+    }
+    render_page(state,ui);
+}
+
+fn bind_entry(btn:&gtk::Button, item:&FileEntry, state:&Rc<RefCell<AppState>>, ui:&Rc<UiRefs>,grid:bool) {
+    let (plain,selected) = if grid { ("vf-item-card","vf-item-selected") } else { ("vf-list-row","vf-list-selected") };
+    if state.borrow().selected_path.as_ref()==Some(&item.path) {
+        *ui.highlight.borrow_mut()=Some(btn.clone());
+    }
+    let st=state.clone();
+    let ui=ui.clone();
+    let entry=item.clone();
+    btn.connect_button_press_event(move |button,ev| {
+        use gtk::glib::Propagation::{Proceed,Stop};
+        if ev.button()!=1 || ev.event_type()!=gdk::EventType::ButtonPress { return Proceed; }
+        let previous=st.borrow_mut().last_click.take();
+        if matches!(previous, Some((path,time)) if path==entry.path && ev.time().wrapping_sub(time)<=400) {
+            if entry.is_dir { navigate_to(&st,&ui,entry.path.clone()); }
+            else { open_document(&entry.path); }
+            return Stop;
+        }
+        let mut data=st.borrow_mut();
+        data.last_click=Some((entry.path.clone(),ev.time()));
+        if data.selected_path.as_ref()==Some(&entry.path) { return Proceed; }
+        data.selected_path=Some(entry.path.clone());
+        drop(data);
+        if let Some(old)=ui.highlight.replace(Some(button.clone())) {
+            old.style_context().remove_class(selected);
+            old.style_context().add_class(plain);
+        }
+        button.style_context().remove_class(plain);
+        button.style_context().add_class(selected);
+        rebuild_inspector(&st,&ui,Some(&entry));
+        Proceed
+    });
+}
+
+// One scan on navigation or F5. Filter and page changes reuse the sorted catalog.
+fn render_page(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
+    ui.highlight.borrow_mut().take();
+    let (cur_dir, entries, selected_path, grid_mode, page, total) = {
+        let mut st=state.borrow_mut();
+        st.last_click=None;
+        let key=st.filter.trim().to_lowercase();
+        let matched:Vec<_>=st.catalog.iter().filter(|e|e.key.contains(&key)).collect();
+        let total=matched.len();
+        let page=st.selected_path.as_ref().and_then(|p|matched.iter().position(|e|&e.path==p))
+            .map(|n|n/PAGE).unwrap_or(st.page).min(total.saturating_sub(1)/PAGE);
+        let entries:Vec<_>=matched.into_iter().skip(page*PAGE).take(PAGE).map(|e|{
+            let meta=fs::metadata(&e.path).ok();
+            FileEntry {
+                name:e.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                path:e.path.clone(),is_dir:e.is_dir,
+                size:meta.as_ref().map(|m|m.len()).unwrap_or(0),
+                mode:meta.map(|m|m.permissions().mode()).unwrap_or(0),
+            }
+        }).collect();
+        st.page=page;
+        if !entries.iter().any(|e|Some(&e.path)==st.selected_path.as_ref()) {
+            st.selected_path=entries.first().map(|e|e.path.clone());
+        }
+        (st.current_dir.clone(),entries,st.selected_path.clone(),st.grid_mode,page,total)
     };
 
     // Update sidebar active state
@@ -695,8 +772,27 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
         ui.content_box.remove(&child);
     }
 
+    if total > PAGE {
+        let bar=gtk::Box::new(gtk::Orientation::Horizontal,8);
+        let pages=(total-1)/PAGE+1;
+        for (text,target) in [("‹ Назад",page.saturating_sub(1)),("Далее ›",(page+1).min(pages-1))] {
+            let b=gtk::Button::with_label(text);
+            b.set_sensitive(target!=page);
+            let st=state.clone();
+            let view=ui.clone();
+            b.connect_clicked(move |_|{
+                st.borrow_mut().selected_path=None;
+                st.borrow_mut().page=target;
+                render_page(&st,&view);
+            });
+            bar.pack_start(&b,false,false,0);
+        }
+        let label=gtk::Label::new(Some(&format!("Страница {} из {} · Ctrl+F — поиск",page+1,pages)));
+        bar.pack_start(&label,false,false,0);
+        ui.content_box.pack_start(&bar,false,false,0);
+    }
     if entries.is_empty() {
-        let empty = gtk::Label::new(Some("Папка пуста или ничего не найдено"));
+        let empty = gtk::Label::new(Some("Нет объектов. Esc — сбросить поиск, Ctrl+H — показать скрытые."));
         empty.style_context().add_class("vf-dim");
         empty.set_margin_top(60);
         ui.content_box.pack_start(&empty, true, true, 0);
@@ -727,31 +823,7 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
 
             btn.add(&vb);
 
-            let st_c = Rc::clone(state);
-            let ui_c = Rc::clone(ui);
-            let ent_path = entry.path.clone();
-            let ent_dir = entry.is_dir;
-            btn.connect_button_press_event(move |_, ev| {
-                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
-                    return gtk::glib::Propagation::Proceed;
-                }
-                // A selection rebuild replaces the button before GDK can send a double click.
-                let previous = st_c.borrow_mut().last_click.take();
-                if matches!(previous, Some((path, time)) if path == ent_path && ev.time().wrapping_sub(time) <= 400) {
-                    if ent_dir {
-                        navigate_to(&st_c, &ui_c, ent_path.clone());
-                    } else {
-                        open_document(&ent_path);
-                    }
-                    return gtk::glib::Propagation::Stop;
-                }
-                {
-                    st_c.borrow_mut().last_click = Some((ent_path.clone(), ev.time()));
-                    st_c.borrow_mut().selected_path = Some(ent_path.clone());
-                }
-                rebuild_ui(&st_c, &ui_c);
-                gtk::glib::Propagation::Proceed
-            });
+            bind_entry(&btn,entry,state,ui,true);
 
             grid.attach(&btn, (idx % 4) as i32, (idx / 4) as i32, 1, 1);
         }
@@ -782,31 +854,7 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
 
             btn.add(&row);
 
-            let st_c = Rc::clone(state);
-            let ui_c = Rc::clone(ui);
-            let ent_path = entry.path.clone();
-            let ent_dir = entry.is_dir;
-            btn.connect_button_press_event(move |_, ev| {
-                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
-                    return gtk::glib::Propagation::Proceed;
-                }
-                // A selection rebuild replaces the button before GDK can send a double click.
-                let previous = st_c.borrow_mut().last_click.take();
-                if matches!(previous, Some((path, time)) if path == ent_path && ev.time().wrapping_sub(time) <= 400) {
-                    if ent_dir {
-                        navigate_to(&st_c, &ui_c, ent_path.clone());
-                    } else {
-                        open_document(&ent_path);
-                    }
-                    return gtk::glib::Propagation::Stop;
-                }
-                {
-                    st_c.borrow_mut().last_click = Some((ent_path.clone(), ev.time()));
-                    st_c.borrow_mut().selected_path = Some(ent_path.clone());
-                }
-                rebuild_ui(&st_c, &ui_c);
-                gtk::glib::Propagation::Proceed
-            });
+            bind_entry(&btn,entry,state,ui,false);
 
             lb.pack_start(&btn, false, false, 0);
         }
@@ -818,10 +866,8 @@ fn rebuild_ui(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>) {
     rebuild_inspector(state, ui, selected_path.as_ref().and_then(|sp| entries.iter().find(|e| &e.path == sp)));
 
     // Statusbar
-    let dir_cnt = entries.iter().filter(|e| e.is_dir).count();
-    let file_cnt = entries.len().saturating_sub(dir_cnt);
-    ui.status_left.set_text(&format!("Элементов: {}  (папок: {}, файлов: {})", entries.len(), dir_cnt, file_cnt));
-    ui.status_right.set_text(&format!("{}  ·  Rust Native Glass", cur_dir.display()));
+    ui.status_left.set_text(&format!("Объектов: {}  ·  F5 — обновить",total));
+    ui.status_right.set_text(&cur_dir.to_string_lossy());
 }
 
 fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option<&FileEntry>) {
@@ -829,7 +875,7 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
         ui.inspector_box.remove(&child);
     }
 
-    let hdr = gtk::Label::new(Some("ИНСПЕКТОР ПРЕВЬЮ"));
+    let hdr = gtk::Label::new(Some("СВЕДЕНИЯ"));
     hdr.set_xalign(0.0);
     hdr.style_context().add_class("vf-sec-hdr");
     ui.inspector_box.pack_start(&hdr, false, false, 0);
@@ -848,14 +894,14 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
     let preview_card = gtk::Box::new(gtk::Orientation::Vertical, 8);
     preview_card.style_context().add_class("vf-card");
 
-    if !entry.is_dir && is_image(&entry.path) {
+    if entry.mode & libc::S_IFMT == libc::S_IFREG && entry.size < 8*1024*1024 && is_image(&entry.path) {
         if let Ok(pb) = Pixbuf::from_file_at_scale(&entry.path, 224, 146, true) {
             let img = gtk::Image::from_pixbuf(Some(&pb));
             preview_card.pack_start(&img, false, false, 2);
         } else {
             preview_card.pack_start(&load_glass_icon(icon_kind_for(entry), 60), false, false, 6);
         }
-    } else if !entry.is_dir && is_text_like(&entry.path) && entry.size < 256_000 {
+    } else if entry.mode & libc::S_IFMT == libc::S_IFREG && is_text_like(&entry.path) && entry.size < 256_000 {
         if let Ok(txt) = fs::read_to_string(&entry.path) {
             let snippet: String = txt.lines().take(12).collect::<Vec<_>>().join("\n");
             let code = gtk::Label::new(Some(if snippet.is_empty() { "(пустой файл)" } else { &snippet }));
@@ -877,7 +923,7 @@ fn rebuild_inspector(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, sel: Option
     preview_card.pack_start(&name_lbl, false, false, 0);
 
     let detail = if entry.is_dir {
-        let count = fs::read_dir(&entry.path).map(|d| d.count()).unwrap_or(0);
+        let count = match fs::read_dir(&entry.path).map(|d| d.take(1001).count()) { Ok(1001) => "1000+".to_string(), Ok(n)=>n.to_string(), Err(_)=>"нет доступа".to_string() };
         format!("Папка  ·  {} объектов\nПрава: {}", count, format_mode(entry.mode))
     } else {
         format!("Размер: {}\nПрава: {}", format_size(entry.size), format_mode(entry.mode))
@@ -985,7 +1031,7 @@ fn rename_file(st: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, path: &Path) {
         let src = CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
         let dst = CString::new(target.as_os_str().as_encoded_bytes()).unwrap();
         let result = unsafe { libc::renameat2(libc::AT_FDCWD, src.as_ptr(), libc::AT_FDCWD, dst.as_ptr(), libc::RENAME_NOREPLACE) };
-        if result != 0 { return report_error(ui, &std::io::Error::last_os_error().to_string()); }
+        if result != 0 { return report_error(ui, &advice(&std::io::Error::last_os_error())); }
         st.borrow_mut().selected_path = Some(target);
         rebuild_ui(st, ui);
     }
@@ -1007,9 +1053,7 @@ fn trash_file(st: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, path: &Path) {
 }
 
 fn navigate_to(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, target: PathBuf) {
-    if !target.is_dir() {
-        return;
-    }
+    if let Err(e) = fs::read_dir(&target) { return report_error(ui,&advice(&e)); }
     {
         let mut st = state.borrow_mut();
         if st.current_dir != target {
@@ -1018,6 +1062,7 @@ fn navigate_to(state: &Rc<RefCell<AppState>>, ui: &Rc<UiRefs>, target: PathBuf) 
             st.history.push(target.clone());
             st.history_idx = st.history.len() - 1;
             st.current_dir = target;
+            st.page=0;
             st.selected_path = None;
         }
     }
@@ -1064,7 +1109,8 @@ fn main() {
         show_hidden: false,
         grid_mode: true,
         filter: String::new(),
-        entries: Vec::new(),
+        catalog: Vec::new(),
+        page: 0,
         last_click: None,
         selected_path: None,
     }));
@@ -1262,6 +1308,7 @@ fn main() {
         places_btns,
         disk_bar,
         disk_lbl,
+        highlight: RefCell::new(None),
     });
 
     // Wire sidebar places
@@ -1281,6 +1328,7 @@ fn main() {
                 let mut st = st_c.borrow_mut();
                 if st.history_idx > 0 {
                     st.history_idx -= 1;
+                    st.page=0;
                     st.current_dir = st.history[st.history_idx].clone();
                     st.selected_path = None;
                 }
@@ -1296,6 +1344,7 @@ fn main() {
                 let mut st = st_c.borrow_mut();
                 if st.history_idx + 1 < st.history.len() {
                     st.history_idx += 1;
+                    st.page=0;
                     st.current_dir = st.history[st.history_idx].clone();
                     st.selected_path = None;
                 }
@@ -1318,7 +1367,9 @@ fn main() {
         let ui_c = Rc::clone(&ui);
         search.connect_changed(move |e| {
             st_c.borrow_mut().filter = e.text().to_string();
-            rebuild_ui(&st_c, &ui_c);
+            st_c.borrow_mut().selected_path=None;
+            st_c.borrow_mut().page=0;
+            render_page(&st_c, &ui_c);
         });
     }
     {
@@ -1352,7 +1403,7 @@ fn main() {
             if let Some(name) = text_input(&ui_c, "Новая папка", "") {
                 if !valid_name(&name) { return report_error(&ui_c, "Введите имя без разделителей пути."); }
                 let target = st_c.borrow().current_dir.join(name);
-                if let Err(e) = fs::create_dir(&target) { return report_error(&ui_c, &e.to_string()); }
+                if let Err(e) = fs::create_dir(&target) { return report_error(&ui_c, &advice(&e)); }
                 st_c.borrow_mut().selected_path = Some(target);
                 rebuild_ui(&st_c, &ui_c);
             }
@@ -1377,7 +1428,7 @@ fn main() {
                     if target.is_dir() {
                         search.set_text("");
                         navigate_to(&st,&view,target);
-                    } else { report_error(&view, "Папка не найдена."); }
+                    } else { report_error(&view, "Папка не найдена. Проверьте путь и нажмите Ctrl+L для повтора."); }
                 }
             }
             else if ctrl && (k == key::N || k == key::n) && ev.state().contains(gdk::ModifierType::SHIFT_MASK) { b_new.emit_clicked(); }
