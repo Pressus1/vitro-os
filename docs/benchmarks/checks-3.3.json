@@ -1,0 +1,702 @@
+[
+  {
+    "id": 1,
+    "check": "512 МиБ, THP never",
+    "status": "pass",
+    "evidence": "[never] 97.12 МиБ, CPU 0.0%, Δtasks 10, t=22.99–43.0",
+    "fix": ""
+  },
+  {
+    "id": 2,
+    "check": "512 МиБ, THP always",
+    "status": "pass",
+    "evidence": "[always] 160.52 МиБ, CPU 0.05%, Δtasks 10, t=22.91–42.92",
+    "fix": ""
+  },
+  {
+    "id": 3,
+    "check": "1024 МиБ, THP never",
+    "status": "pass",
+    "evidence": "[never] 120.5 МиБ, CPU 0.0%, Δtasks 10, t=22.99–43.0",
+    "fix": ""
+  },
+  {
+    "id": 4,
+    "check": "1024 МиБ, THP always",
+    "status": "pass",
+    "evidence": "[always] 244.0 МиБ, CPU 0.05%, Δtasks 10, t=22.99–43.0",
+    "fix": ""
+  },
+  {
+    "id": 5,
+    "check": "2048 МиБ, THP never",
+    "status": "pass",
+    "evidence": "[never] 138.93 МиБ, CPU 0.025%, Δtasks 8, t=41.98–61.99",
+    "fix": ""
+  },
+  {
+    "id": 6,
+    "check": "2048 МиБ, THP always",
+    "status": "pass",
+    "evidence": "[always] 255.09 МиБ, CPU 0.025%, Δtasks 10, t=22.91–42.92",
+    "fix": ""
+  },
+  {
+    "id": 7,
+    "check": "Старт 512, запрос never",
+    "status": "pass",
+    "evidence": "4.57 с до нижней панели, фактически never",
+    "fix": ""
+  },
+  {
+    "id": 8,
+    "check": "Старт 512, запрос always",
+    "status": "pass",
+    "evidence": "4.56 с до нижней панели, фактически always",
+    "fix": ""
+  },
+  {
+    "id": 9,
+    "check": "Старт 1024, запрос never",
+    "status": "pass",
+    "evidence": "4.30 с до нижней панели, фактически never",
+    "fix": ""
+  },
+  {
+    "id": 10,
+    "check": "Старт 1024, запрос always",
+    "status": "pass",
+    "evidence": "4.56 с до нижней панели, фактически always",
+    "fix": ""
+  },
+  {
+    "id": 11,
+    "check": "Старт 2048, запрос never",
+    "status": "pass",
+    "evidence": "4.56 с до нижней панели, фактически never",
+    "fix": ""
+  },
+  {
+    "id": 12,
+    "check": "Старт 2048, запрос always",
+    "status": "pass",
+    "evidence": "4.81 с до нижней панели, фактически always",
+    "fix": ""
+  },
+  {
+    "id": 13,
+    "check": "VitroOS 3.3 · простой и нагрузка",
+    "status": "pass",
+    "evidence": "140.41 → 139.46 МиБ, CPU 0.000 → 3.325%",
+    "fix": ""
+  },
+  {
+    "id": 14,
+    "check": "antiX 26.1 Full · простой и нагрузка",
+    "status": "pass",
+    "evidence": "197.24 → 197.36 МиБ, CPU 0.813 → 3.700%",
+    "fix": ""
+  },
+  {
+    "id": 15,
+    "check": "Linux Mint 22.3 Xfce · простой и нагрузка",
+    "status": "pass",
+    "evidence": "585.79 → 563.29 МиБ, CPU 0.063 → 10.202%",
+    "fix": ""
+  },
+  {
+    "id": 16,
+    "check": "Astra Linux CE 2.12.43.6 · простой и нагрузка",
+    "status": "pass",
+    "evidence": "415.86 → 413.34 МиБ, CPU 0.062 → 5.732%",
+    "fix": ""
+  },
+  {
+    "id": 17,
+    "check": "X11 на 512 МиБ",
+    "status": "pass",
+    "evidence": "0 из 1440 дольше 16,667 мс. CPU 8,877 → 3,728%. p95 вырос до 510 мкс",
+    "fix": ""
+  },
+  {
+    "id": 18,
+    "check": "Загрузка bios",
+    "status": "pass",
+    "evidence": "READY\n8.92 12.83\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE\n\nPRETTY_NAME=\"VitroOS 3.3 (Spatial Glass + Rust Files)\"\nbios\n/dev/sr0 iso9660\npanel=1 xcape=1\n762\n-- No entries --",
+    "fix": ""
+  },
+  {
+    "id": 19,
+    "check": "Загрузка uefi",
+    "status": "pass",
+    "evidence": "=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU DVD-ROM QM00003 \" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master,0x0)\nBdsDxe: starting Boot0001 \"UEFI QEMU DVD-ROM QM00003 \" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master,0x0)\n\u001b[0m\u001b[30m\u001b[47mWelcome to GRUB!\n\n\n\u001b[0m\u001b[37m\u001b[40mREADY\n8.79 12.95\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE\n\nPRETTY_NAME=\"VitroOS 3.3 (Spatial Glass + Rust Files)\"\nefi\n/dev/sr0 iso9660\npanel=1 xcape=1\n725\n-- No entries --",
+    "fix": ""
+  },
+  {
+    "id": 20,
+    "check": "Загрузка fallback",
+    "status": "pass",
+    "evidence": "READY\n8.52 12.30\n6.1.0-58-amd64\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE\n\nPRETTY_NAME=\"VitroOS 3.3 (Spatial Glass + Rust Files)\"\nbios\n/dev/sr0 iso9660\npanel=1 xcape=1\n830\n-- No entries --",
+    "fix": ""
+  },
+  {
+    "id": 21,
+    "check": "Загрузка toram",
+    "status": "pass",
+    "evidence": "READY\n12.82 17.59\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE\n\nPRETTY_NAME=\"VitroOS 3.3 (Spatial Glass + Rust Files)\"\nbios\n/dev/shm tmpfs\npanel=1 xcape=1\n771\n-- No entries --",
+    "fix": ""
+  },
+  {
+    "id": 22,
+    "check": "Активное ядро",
+    "status": "pass",
+    "evidence": "6.1.194-vitro",
+    "fix": ""
+  },
+  {
+    "id": 23,
+    "check": "Режим THP по умолчанию",
+    "status": "pass",
+    "evidence": "boot=live locales=ru_RU.UTF-8 keyboard-layouts=us,ru quiet transparent_hugepage=never\nalways madvise [never]",
+    "fix": ""
+  },
+  {
+    "id": 24,
+    "check": "MGLRU включён",
+    "status": "pass",
+    "evidence": "0x0007",
+    "fix": ""
+  },
+  {
+    "id": 25,
+    "check": "PSI для памяти",
+    "status": "pass",
+    "evidence": "some avg10=0.00 avg60=0.00 avg300=0.00 total=18250\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=14513",
+    "fix": ""
+  },
+  {
+    "id": 26,
+    "check": "ZRAM и zstd",
+    "status": "pass",
+    "evidence": "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/zram0                              partition\t243060\t\t768\t\t100\n[zstd]",
+    "fix": ""
+  },
+  {
+    "id": 27,
+    "check": "Параметры подкачки",
+    "status": "pass",
+    "evidence": "vm.swappiness = 100\nvm.page-cluster = 0",
+    "fix": ""
+  },
+  {
+    "id": 28,
+    "check": "Лимит journald",
+    "status": "pass",
+    "evidence": "Storage=volatile\nRuntimeMaxUse=8M\nArchived and active journals take up 1.3M in the file system.",
+    "fix": ""
+  },
+  {
+    "id": 29,
+    "check": "Подпись локального InRelease",
+    "status": "pass",
+    "evidence": "gpgv, открытый ключ 892A010246FA19CEE5C662060CBDC9D47CF88C46, оба индекса",
+    "fix": ""
+  },
+  {
+    "id": 30,
+    "check": "DEB linux-vitro",
+    "status": "pass",
+    "evidence": "6.1.194+3.1.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 31,
+    "check": "DEB vitro-ai",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 32,
+    "check": "DEB vitro-desktop",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 33,
+    "check": "DEB vitro-drivers",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 34,
+    "check": "DEB vitro-files",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 35,
+    "check": "DEB vitro-store",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 36,
+    "check": "DEB vitro-update",
+    "status": "pass",
+    "evidence": "3.3.0-1, amd64, SHA-256 по подписанному индексу",
+    "fix": ""
+  },
+  {
+    "id": 37,
+    "check": "ISO и контрольная сумма",
+    "status": "pass",
+    "evidence": "799219712 байт",
+    "fix": ""
+  },
+  {
+    "id": 38,
+    "check": "След корневой системы",
+    "status": "pass",
+    "evidence": "Корень 2 244 856 КиБ, SquashFS 716 296 192 байта",
+    "fix": ""
+  },
+  {
+    "id": 39,
+    "check": "Внешние пакеты",
+    "status": "pass",
+    "evidence": "578 версий и исходных пакетов совпали с 3.2.1",
+    "fix": ""
+  },
+  {
+    "id": 40,
+    "check": "Проводник Rust в DEB",
+    "status": "pass",
+    "evidence": "Сборка Cargo совпадает с overlay и DEB",
+    "fix": ""
+  },
+  {
+    "id": 41,
+    "check": "ИИ не запущен в простое",
+    "status": "pass",
+    "evidence": "idle",
+    "fix": ""
+  },
+  {
+    "id": 42,
+    "check": "Выбор AVX2",
+    "status": "pass",
+    "evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 360 МиБ · контекст 512",
+    "fix": ""
+  },
+  {
+    "id": 43,
+    "check": "Выбор portable",
+    "status": "pass",
+    "evidence": "CPU 2/2 · /usr/lib/vitro/llama-portable · доступно 360 МиБ · контекст 512",
+    "fix": ""
+  },
+  {
+    "id": 44,
+    "check": "Лимит потоков",
+    "status": "pass",
+    "evidence": "CPU 1/2 · /usr/lib/vitro/llama-avx2 · доступно 361 МиБ · контекст 512",
+    "fix": ""
+  },
+  {
+    "id": 45,
+    "check": "Нулевая параллельность",
+    "status": "pass",
+    "evidence": "rc=2",
+    "fix": ""
+  },
+  {
+    "id": 46,
+    "check": "Отсутствующий GGUF",
+    "status": "pass",
+    "evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 361 МиБ · контекст 512\nНет модели /tmp/missing.gguf. Выберите файл GGUF через Super+A или укажите --model.\nrc=1",
+    "fix": ""
+  },
+  {
+    "id": 47,
+    "check": "Ошибочный GGUF",
+    "status": "pass",
+    "evidence": "rc=1\nllama_model_load_from_file_impl: failed to load model\ncommon_init_from_params: failed to load model '/tmp/bad.gguf'\nmain: error: unable to load model",
+    "fix": ""
+  },
+  {
+    "id": 48,
+    "check": "Тестовый GGUF, целостность",
+    "status": "pass",
+    "evidence": "270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d  /tmp/test.gguf",
+    "fix": ""
+  },
+  {
+    "id": 49,
+    "check": "Генерация AVX2",
+    "status": "pass",
+    "evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 360 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.07 ms /    11 runs   (    0.01 ms per token, 157142.86 tokens per second)\nllama_perf_context_print:        load time =      10.89 ms\nllama_perf_context_print: prompt eval time =       0.25 ms /     3 tokens (    0.08 ms per token, 11811.02 tokens per second)\nllama_perf_context_print:        eval time =       0.56 ms /     7 runs   (    0.08 ms per token, 12589.93 tokens per second)\nllama_perf_context_print:       total time =      11.54 ms /    10 tokens",
+    "fix": ""
+  },
+  {
+    "id": 50,
+    "check": "Генерация --portable",
+    "status": "pass",
+    "evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-portable · доступно 361 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.07 ms /    11 runs   (    0.01 ms per token, 159420.29 tokens per second)\nllama_perf_context_print:        load time =       8.09 ms\nllama_perf_context_print: prompt eval time =       0.33 ms /     3 tokens (    0.11 ms per token,  9202.45 tokens per second)\nllama_perf_context_print:        eval time =       0.84 ms /     7 runs   (    0.12 ms per token,  8363.20 tokens per second)\nllama_perf_context_print:       total time =       9.01 ms /    10 tokens",
+    "fix": ""
+  },
+  {
+    "id": 51,
+    "check": "Диагностика PCI",
+    "status": "pass",
+    "evidence": "Адрес PCI     Производитель и модель   Класс     Драйвер\n0000:00:00.0  0x8086 0x1237  0x060000  —\n0000:00:01.0  0x8086 0x7000  0x060100  —\n0000:00:01.1  0x8086 0x7010  0x010180  ata_piix",
+    "fix": ""
+  },
+  {
+    "id": 52,
+    "check": "APT отклоняет неверное имя",
+    "status": "pass",
+    "evidence": "Введите имя пакета Debian, например telegram-desktop.\nrc=2",
+    "fix": ""
+  },
+  {
+    "id": 53,
+    "check": "MCP initialize",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 53, \"result\": {\"protocolVersion\": \"2024-11-05\", \"capabilities\": {\"tools\": {}, \"resources\": {}}, \"serverInfo\": {\"name\": \"vitro-os-mcp\", \"version\": \"3.3\"}}}",
+    "fix": ""
+  },
+  {
+    "id": 54,
+    "check": "MCP 8 инструментов",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 54, \"result\": {\"tools\": [{\"name\": \"vitro_system_status\", \"description\": \"Get live VitroOS 3.3 system telemetry: RAM usage, ZRAM swap, glass mode, wallpaper, kernel.\", \"inputSchema\": {\"type\": \"object\", \"properties\": {}, \"required\": []}}, {\"name\": \"vitro_set_glass_mode\", \"description\": \"Change VitroOS frosted glass blur mode live (deep, standard, soft, lite, off).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"mode\": {\"type\": \"string\", \"enum\": [\"deep\", \"standard\", \"soft\", \"lite\", \"off\"]}}, \"required\": [\"mode\"]}}, {\"name\": \"vitro_switch_wallpaper\", \"description\": \"Switch the active sculptural glass wallpaper scene (eclipse, quartz, monolith).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"scene\": {\"type\": \"string\", \"enum\": [\"eclipse\", \"quartz\", \"monolith\"]}}, \"required\": [\"scene\"]}}, {\"name\": \"vitro_boost_ram\", \"description\": \"Drop Linux page caches and re",
+    "fix": ""
+  },
+  {
+    "id": 55,
+    "check": "MCP 2 ресурса",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 55, \"result\": {\"resources\": [{\"uri\": \"vitro://system/status\", \"name\": \"VitroOS System Status\", \"mimeType\": \"application/json\"}, {\"uri\": \"vitro://skills/registry\", \"name\": \"VitroOS Skills Registry\", \"mimeType\": \"application/json\"}]}}",
+    "fix": ""
+  },
+  {
+    "id": 56,
+    "check": "MCP версия ОС",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 56, \"result\": {\"contents\": [{\"uri\": \"vitro://system/status\", \"mimeType\": \"application/json\", \"text\": \"{\\\"os\\\": \\\"VitroOS 3.3\\\", \\\"kernel\\\": \\\"6.1.194-vitro\\\", \\\"ram_used_mb\\\": 122, \\\"ram_total_mb\\\": 474, \\\"zram_used_mb\\\": 1, \\\"zram_total_mb\\\": 237, \\\"glass_mode\\\": \\\"standard\\\", \\\"wallpaper\\\": \\\"vitro-eclipse.jpg\\\"}\"}]}}",
+    "fix": ""
+  },
+  {
+    "id": 57,
+    "check": "MCP 8 навыков",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 57, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"[{\\\"id\\\": \\\"ram-boost\\\", \\\"name\\\": \\\"Турбо-ОЗУ\\\", \\\"icon\\\": \\\"⚡\\\", \\\"category\\\": \\\"Система\\\", \\\"description\\\": \\\"Сбросить файловые кэши и освободить максимум оперативной памяти\\\", \\\"keywords\\\": [\\\"озу\\\", \\\"память\\\", \\\"ram\\\", \\\"boost\\\", \\\"кэш\\\", \\\"очистить\\\"]}, {\\\"id\\\": \\\"glass-studio\\\", \\\"name\\\": \\\"Переключить стекло\\\", \\\"icon\\\": \\\"✦\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Циклически менять интенсивность матового стекла (Глубокое → Стандарт → Мягкое → Лёгкий)\\\", \\\"keywords\\\": [\\\"стекло\\\", \\\"blur\\\", \\\"размытие\\\", \\\"glass\\\", \\\"эффект\\\"]}, {\\\"id\\\": \\\"scene-switch\\\", \\\"name\\\": \\\"Сменить сцену обоев\\\", \\\"icon\\\": \\\"◈\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Переключить архитектурную стеклянную сцену (Eclipse / Quartz / Monolith)\\\", \\\"keywords\\\": [\\\"обои\\\", \\\"сцена\\\", \\\"фон\\\", \\\"wallpaper\\\", \\\"eclipse\\\", \\\"qu",
+    "fix": ""
+  },
+  {
+    "id": 58,
+    "check": "MCP запрет чужой команды",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 58, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{\\\"ok\\\": false, \\\"error\\\": \\\"Command not in allowlist: ['arandr', 'firefox-esr', 'mousepad', 'pavucontrol', 'pcmanfm', 'vitro-files', 'vitro-lens', 'vitro-studio', 'xfce4-terminal']\\\"}\"}]}}",
+    "fix": ""
+  },
+  {
+    "id": 59,
+    "check": "MCP неизвестный метод",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 59, \"error\": {\"code\": -32601, \"message\": \"Method not found\"}}",
+    "fix": ""
+  },
+  {
+    "id": 60,
+    "check": "MCP неверный режим",
+    "status": "pass",
+    "evidence": "{\"jsonrpc\": \"2.0\", \"id\": 60, \"error\": {\"code\": -32602, \"message\": \"Unsupported value for mode\"}}",
+    "fix": ""
+  },
+  {
+    "id": 61,
+    "check": "Super+E",
+    "status": "pass",
+    "evidence": "07ba2a120f715b5dd36a5bafe7f6daa5ef3a1e05edc7bcdbed888fd9558cbef4  example.AppImage\nФайлы Vitro",
+    "fix": ""
+  },
+  {
+    "id": 62,
+    "check": "Ctrl+L",
+    "status": "pass",
+    "evidence": "Перейти в папку",
+    "fix": ""
+  },
+  {
+    "id": 63,
+    "check": "Ctrl+H",
+    "status": "pass",
+    "evidence": "Снимки dir и hidden",
+    "fix": ""
+  },
+  {
+    "id": 64,
+    "check": "Ctrl+F",
+    "status": "pass",
+    "evidence": "Снимок filter, запрос beta",
+    "fix": ""
+  },
+  {
+    "id": 65,
+    "check": "F2 с сохранением данных",
+    "status": "pass",
+    "evidence": "hello",
+    "fix": ""
+  },
+  {
+    "id": 66,
+    "check": "Отказ замены занятого имени",
+    "status": "pass",
+    "evidence": "hello\nkeep",
+    "fix": ""
+  },
+  {
+    "id": 67,
+    "check": "Отмена Delete",
+    "status": "pass",
+    "evidence": "hello",
+    "fix": ""
+  },
+  {
+    "id": 68,
+    "check": "Подтверждение Delete",
+    "status": "pass",
+    "evidence": "hello",
+    "fix": ""
+  },
+  {
+    "id": 69,
+    "check": "Метаданные корзины",
+    "status": "pass",
+    "evidence": "[Trash Info]\nPath=/home/vitro/qa/gamma\nDeletionDate=2026-12-31T19:08:07",
+    "fix": ""
+  },
+  {
+    "id": 70,
+    "check": "Двойной щелчок DEB",
+    "status": "pass",
+    "evidence": "1112 /usr/bin/vitro-store open /home/vitro/qa/test.deb",
+    "fix": ""
+  },
+  {
+    "id": 71,
+    "check": "Отмена DEB",
+    "status": "pass",
+    "evidence": "cancelled",
+    "fix": ""
+  },
+  {
+    "id": 72,
+    "check": "Двойной щелчок AppImage",
+    "status": "pass",
+    "evidence": "1139 /usr/bin/vitro-store open /home/vitro/qa/example.AppImage",
+    "fix": ""
+  },
+  {
+    "id": 73,
+    "check": "Отмена AppImage без зомби",
+    "status": "pass",
+    "evidence": "cancelled",
+    "fix": ""
+  },
+  {
+    "id": 74,
+    "check": "Ctrl+Shift+N",
+    "status": "pass",
+    "evidence": "folder",
+    "fix": ""
+  },
+  {
+    "id": 75,
+    "check": "F5 после внешнего изменения",
+    "status": "pass",
+    "evidence": "Снимки new и refresh",
+    "fix": ""
+  },
+  {
+    "id": 76,
+    "check": "Lite → Glass",
+    "status": "pass",
+    "evidence": "1190 python3 /usr/local/bin/vitro-shell\n1196 picom --config /home/vitro/.config/picom/xrender.conf --write-pid-path /run/user/1000/vitro-0/picom.pid -b\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 77,
+    "check": "Окно и PID в Glass",
+    "status": "pass",
+    "evidence": "988\n20971523 → 988\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 78,
+    "check": "Композитор Glass",
+    "status": "pass",
+    "evidence": "1190 python3 /usr/local/bin/vitro-shell\n1196 picom --config /home/vitro/.config/picom/xrender.conf --write-pid-path /run/user/1000/vitro-0/picom.pid -b\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 79,
+    "check": "Glass, ≤10 задач за 10 с",
+    "status": "pass",
+    "evidence": "Δtasks=2\ncpu  156 0 369 11997 173 0 25 16 0 0\nprocesses 1258\ncpu  157 0 369 13997 173 0 25 17 0 0\nprocesses 1260",
+    "fix": ""
+  },
+  {
+    "id": 80,
+    "check": "Glass → Lite",
+    "status": "pass",
+    "evidence": "1276 /usr/bin/vitro-panel\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 81,
+    "check": "Окно и PID после возврата",
+    "status": "pass",
+    "evidence": "988\n20971523 → 988\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 82,
+    "check": "Picom остановлен",
+    "status": "pass",
+    "evidence": "1276 /usr/bin/vitro-panel\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 83,
+    "check": "Быстрое двойное Super+G",
+    "status": "pass",
+    "evidence": "1366 /usr/bin/vitro-panel\n20971523",
+    "fix": ""
+  },
+  {
+    "id": 84,
+    "check": "Одновременный запуск и переключение",
+    "status": "pass",
+    "evidence": "10/10 проверок сеанса, одна панель после четырёх запусков",
+    "fix": ""
+  },
+  {
+    "id": 85,
+    "check": "Восстановление панели и журнал",
+    "status": "pass",
+    "evidence": "SIGKILL, перезапуск, переход в Lite и предел повторов",
+    "fix": ""
+  },
+  {
+    "id": 86,
+    "check": "DHCP, обрыв и возврат кабеля",
+    "status": "pass",
+    "evidence": "VirtIO, восстановление соединения и выбор подключения",
+    "fix": ""
+  },
+  {
+    "id": 87,
+    "check": "Остановка и возврат сетевой службы",
+    "status": "pass",
+    "evidence": "Потеря клиента, остановка и запуск NetworkManager",
+    "fix": ""
+  },
+  {
+    "id": 88,
+    "check": "Состояние PCI и драйвера",
+    "status": "pass",
+    "evidence": "12/12 сетевых проверок, включая отвязку карты и отсутствие адаптера",
+    "fix": ""
+  },
+  {
+    "id": 89,
+    "check": "Обновление в Live",
+    "status": "pass",
+    "evidence": "Проверка разрешена, таймер неактивен, установка отклонена с кодом 10",
+    "fix": ""
+  },
+  {
+    "id": 90,
+    "check": "Недоверенные обновления",
+    "status": "pass",
+    "evidence": "Индекс, подпись, пакеты, срок действия и понижение версии",
+    "fix": ""
+  },
+  {
+    "id": 91,
+    "check": "Сбой обновления и сохранение настроек",
+    "status": "pass",
+    "evidence": "Настройки сохранены, пересечение и повтор после отказа запрещены",
+    "fix": ""
+  },
+  {
+    "id": 92,
+    "check": "Установка исправлений Debian",
+    "status": "pass",
+    "evidence": "Сетевой контейнер Debian 12, 6 пакетов за 3,157 с",
+    "fix": ""
+  },
+  {
+    "id": 93,
+    "check": "Чистая установка UEFI",
+    "status": "pass",
+    "evidence": "Виртуальный диск 6 ГиБ, отказ для read-only, установлены два ядра",
+    "fix": ""
+  },
+  {
+    "id": 94,
+    "check": "Вход с установленного диска",
+    "status": "pass",
+    "evidence": "На снимке installed.png видны 6.1.194-vitro, активный таймер и запрос пароля sudo",
+    "fix": ""
+  },
+  {
+    "id": 95,
+    "check": "Выбор и F2 в папке на 1 200 файлов",
+    "status": "pass",
+    "evidence": "Открытие 212 → 65 мс, диалог 153.5 → 23.0 мс, открытия каталога 6 → 0",
+    "fix": ""
+  },
+  {
+    "id": 96,
+    "check": "Стресс-тест с 20 000 файлов",
+    "status": "pass",
+    "evidence": "3.2.1 fail, 3.3 окно за 543 мс, фильтр и двойной щелчок",
+    "fix": ""
+  },
+  {
+    "id": 97,
+    "check": "Студия и фоновые процессы",
+    "status": "pass",
+    "evidence": "Тест панели памяти Студии без subprocess, сборка четырёх C++ компонентов с -Werror",
+    "fix": ""
+  },
+  {
+    "id": 98,
+    "check": "Счётчики нагрузки и CSV",
+    "status": "pass",
+    "evidence": "Контрольное чтение и нагрузка CPU в обоих гостях. CSV пересчитан из 7 журналов",
+    "fix": ""
+  },
+  {
+    "id": 99,
+    "check": "Снимки QEMU и сравнение в README",
+    "status": "pass",
+    "evidence": "9 PNG, таблица простоя и нагрузки",
+    "fix": ""
+  },
+  {
+    "id": 100,
+    "check": "Документация и ветка main",
+    "status": "pass",
+    "evidence": "Код и тесты опубликованы в main. Инструкции, ограничения, уроки и заметки подготовлены",
+    "fix": ""
+  }
+]

@@ -1,10 +1,10 @@
-# VitroOS 3.2.1 для x86-64
+# VitroOS 3.3 для x86-64
 
 ## Что проверено
 
-Релизный ISO получен из проверенного Live 3.1 командой ремастеринга ниже. Базовые пакеты Debian, ядра, initramfs и два исполняемых файла llama.cpp сохранены. Проводник пересобран в Debian 12 из Rust-исходников. Шесть пакетов пользовательского пространства имеют версию 3.2.1-1. Пакет linux-vitro остался 6.1.194+3.1.0-1. Встроенный APT-архив подписан новым локальным ключом. Его публичный отпечаток равен `892A010246FA19CEE5C662060CBDC9D47CF88C46`.
+Релизный ISO получен из проверенного Live 3.1 командой ремастеринга ниже. Базовые пакеты Debian, ядра, initramfs и два исполняемых файла llama.cpp сохранены. Проводник пересобран в Debian 12 из Rust-исходников. Шесть пакетов пользовательского пространства имеют версию 3.3.0-1. Пакет linux-vitro остался 6.1.194+3.1.0-1. Встроенный APT-архив подписан локальным ключом проекта. Его публичный отпечаток равен `892A010246FA19CEE5C662060CBDC9D47CF88C46`.
 
-Контрольная сумма образа 3.2.1 равна `fd6510cd4eac2757887c6f8e0f5b111dee82f52b7ba5299f42cdaca9d92bb212`. Это отдельная проверка от подписи индекса пакетов внутри Live. Для проверки в госте выполните
+Контрольная сумма образа 3.3 равна `3ada86f7be9f0b14abc43dc66fd0dc99784a920567286e83263309dff533561a`. Это отдельная проверка от подписи индекса пакетов внутри Live. Для проверки в госте выполните
 
 ```bash
 cd /opt/vitro/packages
@@ -15,14 +15,14 @@ dpkg --audit
 
 ## Полный ZIP
 
-В [релизе](https://github.com/Pressus1/vitro-os/releases/tag/v3.2.1) файл разделён на части. Скачайте все части в пустой каталог вместе с SHA256SUMS. Сначала проверьте части, затем соедините их в порядке номеров и проверьте итоговый файл.
+В [релизе](https://github.com/Pressus1/vitro-os/releases/tag/v3.3) файл разделён на части. Скачайте все восемь частей .001–.008 в пустой каталог вместе с SHA256SUMS. Сначала проверьте части, затем соедините их в порядке номеров и проверьте итоговый файл.
 
 ```bash
 grep -E 'zip\.[0-9]+$' SHA256SUMS | sha256sum -c -
-cat VitroOS-3.2.1-Full-Source.zip.[0-9][0-9][0-9] > VitroOS-3.2.1-Full-Source.zip
-grep 'zip$' SHA256SUMS | sha256sum -c -
-unzip -q VitroOS-3.2.1-Full-Source.zip
-cd VitroOS-3.2.1
+cat VitroOS-3.3-Full-Source.zip.[0-9][0-9][0-9] > VitroOS-3.3-Full-Source.zip
+grep 'Full-Source.zip$' SHA256SUMS | sha256sum -c -
+unzip -q VitroOS-3.3-Full-Source.zip
+cd VitroOS-3.3
 sha256sum -c SHA256SUMS
 ```
 
@@ -50,7 +50,7 @@ cd ../..
 
 ```bash
 JOBS=2 ./build.sh
-(cd output && sha256sum -c vitro-os-3.2.1-amd64.iso.sha256)
+(cd output && sha256sum -c vitro-os-3.3-amd64.iso.sha256)
 ```
 
 Скрипт проверяет SHA-256 исходников ядра из Debian Snapshot и загружает фиксированную ревизию llama.cpp. При наличии локальных исходников в полном ZIP скрипт использует их. Для ядра берётся config/config-6.1.194-vitro. Внешний Debian rootfs формирует debootstrap из текущих репозиториев Bookworm. Флаг `--clean` удаляет тома vitro-build32 и vitro-k32, включая прежний локальный ключ подписи. Новый ключ, даты, версии Debian и состояние кэша могут изменить байты образа. Полная компиляция всего дерева с нуля в этом цикле не проводилась.
@@ -66,7 +66,7 @@ mkdir -p output
 docker run --network none --rm \
   -v "$PWD/vitro-os-3.1-amd64.iso:/base.iso:ro" \
   -v "$PWD:/work" -v "$volume:/tmp/vitro-build" vitro32-remaster
-(cd output && sha256sum -c vitro-os-3.2.1-amd64.iso.sha256)
+(cd output && sha256sum -c vitro-os-3.3-amd64.iso.sha256)
 ```
 
 Docker собирает приложения и пакеты, обновляет локальный индекс, создаёт SquashFS и заново формирует гибридный образ через grub-mkrescue. Не публикуйте содержимое тома со служебным каталогом signing.
