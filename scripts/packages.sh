@@ -9,7 +9,7 @@ export GNUPGHOME=/tmp/vitro-build/signing
 mkdir -p "$repo" "$GNUPGHOME" "$root/usr/share/keyrings" "$root/etc/apt/sources.list.d"
 chmod 700 "$GNUPGHOME"
 rm -f "$repo"/*.deb "$repo"/{Packages,Packages.gz,Release,InRelease}
-version=${VITRO_VERSION:-3.2.1-1}
+version=${VITRO_VERSION:-3.3.0-1}
 begin() {
     rm -rf "$stage"
     mkdir -p "$stage"/{DEBIAN,usr/bin,usr/share/applications}
@@ -25,6 +25,9 @@ Priority: optional
 Depends: $2
 Description: VitroOS $1
 META
+    if [[ -d "$stage/etc" ]]; then
+        (cd "$stage" && find etc -type f -printf '/%p\n' > DEBIAN/conffiles)
+    fi
     dpkg-deb --root-owner-group -Zzstd -z5 --build "$stage" "$repo/"
 }
 desktop() {
@@ -51,7 +54,14 @@ for app in update drivers; do
     ln -s vitro-store "$stage/usr/bin/vitro-$app"
     if [[ $app = update ]]; then label=Обновления; else label=Драйверы; fi
     desktop "vitro-$app" "$label Vitro" "xfce4-terminal --hold -x vitro-$app" preferences-system
-    finish "vitro-$app" "vitro-store (= $version)"
+    if [[ $app = update ]]; then
+        for f in usr/local/sbin/vitro-upgrade usr/lib/systemd/system/vitro-upgrade.{service,timer}; do
+            install -D -m "$(stat -c '%a' "overlay/$f")" "overlay/$f" "$stage/$f"
+        done
+        finish vitro-update "vitro-store (= $version), python3, gpgv, debian-archive-keyring"
+    else
+        finish vitro-drivers "vitro-store (= $version)"
+    fi
 done
 begin
 g++ "${flags[@]}" apps/native/ai.cpp -o "$stage/usr/bin/vitro-ai"
@@ -119,6 +129,7 @@ if [[ ${VITRO_KEEP_KERNEL:-0} == 1 ]]; then
 else
     chroot "$root" bash -ec 'dpkg -i /opt/vitro/packages/*.deb'
 fi
+ln -sfn ../../../../usr/lib/systemd/system/vitro-upgrade.timer "$root/etc/systemd/system/timers.target.wants/vitro-upgrade.timer"
 chroot "$root" dpkg --audit
 for pkg in linux-vitro vitro-{desktop,drivers,files,store,update,ai}; do
     chroot "$root" dpkg -s "$pkg" | grep '^Status: install ok installed$'

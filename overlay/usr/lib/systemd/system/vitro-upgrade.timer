@@ -1,0 +1,13 @@
+[Unit]
+Description=Check Debian security updates after login time and once a day
+ConditionKernelCommandLine=!boot=live
+ConditionPathExists=!/run/live/medium
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=1d
+RandomizedDelaySec=10min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -7,7 +7,7 @@ BUILD="/tmp/vitro-build"
 CHROOT="$BUILD/chroot"
 ISO_DIR="$BUILD/iso"
 OUT_DIR="$WORK/output"
-ISO_NAME="vitro-os-3.2.1-amd64.iso"
+ISO_NAME="vitro-os-3.3-amd64.iso"
 
 mkdir -p "$BUILD" "$CHROOT" "$ISO_DIR/live" "$ISO_DIR/boot/grub/fonts" "$OUT_DIR"
 
@@ -295,7 +295,7 @@ echo "============================================================"
 echo "  [5/6] Compressing rootfs into zstd SquashFS..."
 echo "============================================================"
 mksquashfs "$CHROOT" "$ISO_DIR/live/filesystem.squashfs" \
-    -comp zstd -Xcompression-level 9 -b 256K -noappend -processors "$(nproc)"
+    -comp zstd -Xcompression-level 9 -b 128K -noappend -processors "$(nproc)"
 
 echo "============================================================"
 echo "  [6/6] Building Hybrid BIOS + UEFI Bootable ISO..."
@@ -306,7 +306,7 @@ if [ -f /usr/share/grub/unicode.pf2 ]; then
 fi
 
 grub-mkrescue -o "$OUT_DIR/$ISO_NAME" "$ISO_DIR" \
-    -- -volid "VITRO_OS_3_2_1"
+    -- -volid "VITRO_OS_3_3"
 
 ls -lh "$OUT_DIR/$ISO_NAME"
 (cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")

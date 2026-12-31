@@ -1,97 +1,94 @@
 #!/bin/bash
-# VitroOS 1.0 — Интерактивный установщик на диск (безопасный режим с подтверждением)
-set -euo pipefail
-
-if [ "$(id -u)" -ne 0 ]; then
-    echo "Запустите установщик с правами root: sudo vitro-install"
-    exit 1
-fi
-
-clear
-echo "============================================================"
-echo "           ◈  Установщик VitroOS 1.0 на диск  ◈"
-echo "============================================================"
-echo ""
-echo "Доступные диски:"
-lsblk -d -o NAME,SIZE,MODEL,TRAN | grep -v loop
-echo ""
-read -rp "Введите имя целевого диска (например, sda или nvme0n1, или q для выхода): " DISK_NAME
-[ "$DISK_NAME" = "q" ] || [ -z "$DISK_NAME" ] && exit 0
-
-DISK="/dev/$DISK_NAME"
-if [ ! -b "$DISK" ]; then
-    echo "Ошибка: диск $DISK не найден."
-    exit 1
-fi
-
-echo ""
-echo "ВНИМАНИЕ! ВСЕ ДАННЫЕ НА $DISK БУДУТ УДАЛЕНЫ!"
-read -rp "Введите YES для подтверждения установки на $DISK: " CONFIRM
-if [ "$CONFIRM" != "YES" ]; then
-    echo "Установка отменена."
-    exit 0
-fi
-
-read -rp "Имя пользователя (по умолчанию vitro): " NEWUSER
-NEWUSER="${NEWUSER:-vitro}"
-
-echo "[1/5] Разметка диска $DISK (GPT + EFI + ext4)..."
-parted -s "$DISK" mklabel gpt
-parted -s "$DISK" mkpart EFI fat32 1MiB 513MiB
-parted -s "$DISK" set 1 esp on
-parted -s "$DISK" mkpart ROOT ext4 513MiB 100%
+# VitroOS 3.3, full disk UEFI install. Never take a device from a command-line argument.
+set -Eeuo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+fail() { printf '%s\n' "$*" >&2; logger -t vitro-install -- "$*" || :; exit 1; }
+stage="Подготовка"
+trap 'fail "$stage. Сбой на строке $LINENO. Установка не завершена. Проверьте журнал и состояние диска."' ERR
+(( EUID == 0 )) || fail "Запустите sudo vitro-install в Live."
+grep -qw boot=live /proc/cmdline || fail "Установка доступна при загрузке с Live-носителя."
+[[ -d /sys/firmware/efi ]] || fail "Перезагрузите Live в режиме UEFI. Установка в режиме BIOS не поддерживается."
+SRC=/run/live/rootfs/filesystem.squashfs
+[[ -d $SRC ]] || SRC=/lib/live/mount/rootfs/filesystem.squashfs
+[[ -d $SRC/etc && $(findmnt -no FSTYPE -T "$SRC") == squashfs ]] || fail "Не найден образ Live. Перезагрузитесь с ISO."
+exec 8>/run/vitro-install.lock
+flock -n 8 || fail "Уже запущен другой установщик."
+for cmd in parted partprobe mkfs.fat mkfs.ext4 grub-install update-grub rsync udevadm; do
+    command -v "$cmd" >/dev/null || fail "Нет программы $cmd. Проверьте целостность ISO."
+done
+echo "VitroOS 3.3 · Установка на весь диск (UEFI)"
+lsblk -d -o NAME,SIZE,MODEL,TRAN,RO,TYPE
+read -rp "Целый диск, например sda или nvme0n1. Выход — q. " name || exit 1
+[[ $name != q && -n $name ]] || exit 0
+[[ $name =~ ^((sd|vd|xvd)[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)$ ]] || fail "Укажите имя целого диска без /dev/ и номера раздела."
+DISK=/dev/$name
+check_disk(){
+    [[ -b $DISK && $(lsblk -dnro TYPE "$DISK") == disk && $(blockdev --getro "$DISK") == 0 ]] ||
+        fail "Нет доступного для записи диска $DISK."
+    [[ $(blockdev --getsize64 "$DISK") -ge 4294967296 ]] || fail "Выберите диск объёмом от 4 ГиБ."
+    local mounts
+    mounts=$(lsblk -nrpo MOUNTPOINTS "$DISK")
+    [[ -z ${mounts//[[:space:]]/} ]] || fail "Диск используется. Выберите другой диск без смонтированных разделов и swap."
+    if lsblk -nr -o TYPE "$DISK" | grep -Ev '^(disk|part)$'; then
+        fail "Устройство используется массивом или менеджером томов. Выберите другой диск."
+    fi
+}
+check_disk
+identity=$(stat -Lc '%t:%T %i' "$DISK")
+echo "Все данные на $DISK будут удалены. Система установится с нуля под именем vitro."
+read -rsp "Новый пароль для vitro (от 10 символов, будет нужен для sudo) " password; echo
+read -rsp "Повторите пароль " confirm; echo
+[[ ${#password} -ge 10 && $confirm == "$password" ]] || fail "Пароли не совпадают или слишком короткие. Диск не менялся."
+unset confirm
+read -rp "Для форматирования введите ERASE $name " answer
+[[ $answer == "ERASE $name" ]] || { echo "Установка отменена. Диск не менялся."; exit 0; }
+check_disk
+[[ $identity == "$(stat -Lc '%t:%T %i' "$DISK")" ]] || fail "Диск изменился. Начните заново."
+MNT=$(mktemp -d /mnt/vitro.XXXXXX)
+cleanup(){
+    for d in run sys proc dev/pts dev boot/efi .; do
+        if mountpoint -q "$MNT/$d"; then umount "$MNT/$d" || echo "Не удалось отключить $d." >&2; fi
+    done
+    rmdir "$MNT" 2>/dev/null || :
+}
+trap cleanup EXIT
+stage="Разметка $DISK"
+echo "[1/4] $stage"
+parted -s "$DISK" mklabel gpt mkpart EFI fat32 1MiB 513MiB set 1 esp on mkpart ROOT ext4 513MiB 100%
 partprobe "$DISK"
-sleep 1
-
-if [[ "$DISK" == *"nvme"* ]] || [[ "$DISK" == *"mmcblk"* ]]; then
-    P1="${DISK}p1"; P2="${DISK}p2"
-else
-    P1="${DISK}1"; P2="${DISK}2"
-fi
-
+udevadm settle --timeout=10
+base=$DISK
+[[ $name =~ [0-9]$ ]] && base=${base}p
+P1=${base}1
+P2=${base}2
+[[ -b $P1 && -b $P2 ]] || fail "Разделы не появились. Проверьте журнал ядра."
 mkfs.fat -F32 "$P1"
 mkfs.ext4 -F -L VITRO_ROOT "$P2"
-
-echo "[2/5] Монтирование и копирование системы..."
-MNT="/mnt/vitro-install"
-mkdir -p "$MNT"
 mount "$P2" "$MNT"
 mkdir -p "$MNT/boot/efi"
 mount "$P1" "$MNT/boot/efi"
-
-if [ -d /run/live/rootfs/filesystem.squashfs ]; then
-    SRC="/run/live/rootfs/filesystem.squashfs"
-elif [ -d /lib/live/mount/rootfs/filesystem.squashfs ]; then
-    SRC="/lib/live/mount/rootfs/filesystem.squashfs"
-else
-    SRC="/"
-fi
-
-rsync -aHAX --info=progress2 --exclude={"/dev/*","/proc/*","/sys/*","/tmp/*","/run/*","/mnt/*","/media/*","/lost+found"} "$SRC/" "$MNT/"
-
-echo "[3/5] Генерация fstab..."
-ROOT_UUID=$(blkid -s UUID -o value "$P2")
-EFI_UUID=$(blkid -s UUID -o value "$P1")
-cat > "$MNT/etc/fstab" <<EOF
-UUID=$ROOT_UUID  /          ext4  defaults,noatime  0  1
-UUID=$EFI_UUID   /boot/efi  vfat  umask=0077        0  2
-EOF
-
-echo "[4/5] Установка загрузчика GRUB..."
-for d in dev dev/pts proc sys run; do
-    mount --bind "/$d" "$MNT/$d"
-done
-chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=VitroOS --recheck || true
-chroot "$MNT" update-grub || true
-
-echo "[5/5] Завершение..."
-for d in run sys proc dev/pts dev; do
-    umount "$MNT/$d" 2>/dev/null || true
-done
-umount "$MNT/boot/efi" 2>/dev/null || true
-umount "$MNT" 2>/dev/null || true
-
-echo ""
-echo "✓ VitroOS 1.0 успешно установлена на $DISK!"
-echo "  Извлеките установочный носитель и перезагрузите компьютер."
-read -rp "Нажмите Enter для выхода..." _
+stage="Копирование системы"
+echo "[2/4] $stage"
+rsync -aHAX --numeric-ids "$SRC/" "$MNT/"
+root_uuid=$(blkid -s UUID -o value "$P2")
+efi_uuid=$(blkid -s UUID -o value "$P1")
+printf 'UUID=%s / ext4 defaults,noatime 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$root_uuid" "$efi_uuid" >"$MNT/etc/fstab"
+stage="Настройка учётной записи"
+echo "[3/4] $stage"
+rm -f "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" "$MNT/etc/sudoers.d/vitro"
+for d in dev dev/pts proc sys run; do mount --bind "/$d" "$MNT/$d"; done
+chroot "$MNT" passwd -l root
+printf 'vitro:%s\n' "$password" | chroot "$MNT" chpasswd
+unset password
+chroot "$MNT" visudo -c
+stage="Установка загрузчика UEFI"
+echo "[4/4] $stage"
+chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
+chroot "$MNT" update-grub
+test -s "$MNT/boot/efi/EFI/BOOT/BOOTX64.EFI"
+grep -q '6.1.194-vitro' "$MNT/boot/grub/grub.cfg"
+sync -f "$MNT"
+for d in run sys proc dev/pts dev boot/efi .; do umount "$MNT/$d"; done
+trap - EXIT
+rmdir "$MNT"
+echo "VitroOS 3.3 установлена. Выберите диск $DISK в меню UEFI. Войдите как vitro с новым паролем."

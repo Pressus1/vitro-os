@@ -12,6 +12,7 @@ if [[ ! -e "$dir/.extracted" ]]; then
     xorriso -osirrox on -indev /base.iso -extract /live/filesystem.squashfs "$dir/base.sq"
     unsquashfs -processors 3 -d "$root" "$dir/base.sq"
     cp "$root"/opt/vitro/packages/linux-vitro_*.deb "$dir/"
+    unlink "$dir/base.sq"
     touch "$dir/.extracted"
 fi
 mkdir -p "$dir/engine/llama"
@@ -22,8 +23,8 @@ rsync -a --chown=1000:1000 overlay/etc/skel/ "$root/home/vitro/"
 VITRO_KEEP_KERNEL=1 VITRO_ENGINE_DIR="$dir/engine" scripts/packages.sh
 chroot "$root" dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > output/packages.tsv
 rm -f "$root"/var/log/*.log
-mksquashfs "$root" "$dir/live.sq" -comp zstd -Xcompression-level 9 -b 256K -noappend -processors 3 -no-progress
-out=output/vitro-os-3.2.1-amd64.iso
+mksquashfs "$root" "$dir/live.sq" -comp zstd -Xcompression-level 9 -b 128K -noappend -processors 3 -no-progress
+out=output/vitro-os-3.3-amd64.iso
 if [[ -e "$out" ]]; then echo "Move $out aside first" >&2; exit 1; fi
 mkdir -p "$dir/iso/live" "$dir/iso/boot/grub/fonts"
 for file in vmlinuz initrd debian debian-initrd; do
@@ -32,5 +33,5 @@ done
 cp config/grub.cfg "$dir/iso/boot/grub/grub.cfg"
 cp /usr/share/grub/unicode.pf2 "$dir/iso/boot/grub/fonts/"
 ln -f "$dir/live.sq" "$dir/iso/live/filesystem.squashfs"
-grub-mkrescue -o "$out" "$dir/iso" -- -volid VITRO_OS_3_2_1
+grub-mkrescue -o "$out" "$dir/iso" -- -volid VITRO_OS_3_3
 (cd output && sha256sum "${out##*/}" > "${out##*/}.sha256")

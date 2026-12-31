@@ -1,0 +1,13 @@
+[Unit]
+Description=VitroOS automatic Debian security updates
+After=network.target time-sync.target
+ConditionKernelCommandLine=!boot=live
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vitro-upgrade auto
+Nice=15
+IOSchedulingClass=idle
+# Do not terminate an in-progress dpkg transaction on a service timeout.
+TimeoutStartSec=infinity

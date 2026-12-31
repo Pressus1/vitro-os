@@ -39,4 +39,4 @@ fi
 docker run --rm -v "$PWD:/work" -e JOBS="${JOBS:-3}" vitro-builder3 /work/scripts/engine.sh
 docker run --rm --privileged -v "$PWD:/work" -v vitro-build32:/tmp/vitro-build \
     -v vitro-k32:/k:ro vitro-builder3 /work/scripts/build-inside-docker.sh
-(cd output && sha256sum -c vitro-os-3.2.1-amd64.iso.sha256)
+(cd output && sha256sum -c vitro-os-3.3-amd64.iso.sha256)

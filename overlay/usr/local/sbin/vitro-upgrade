@@ -1,0 +1,353 @@
+#!/usr/bin/python3 -I
+"""One-shot Debian Security updater. No process remains after the transaction."""
+
+import fcntl
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path("/opt/vitro/packages")
+STATE = Path("/var/lib/vitro-upgrade")
+PENDING = STATE / "pending"
+SECURITY = (
+    "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] "
+    "https://deb.debian.org/debian-security bookworm-security main contrib non-free-firmware\n"
+)
+PACKAGES = {
+    "linux-vitro",
+    "vitro-ai",
+    "vitro-desktop",
+    "vitro-drivers",
+    "vitro-files",
+    "vitro-store",
+    "vitro-update",
+}
+MIB = 1024**2
+LOCK = Path("/run/vitro-upgrade.lock")
+INTERRUPTED = (
+    "Установка прервалась. Проверьте sudo dpkg --audit и журнал vitro-upgrade."
+)
+ENV = {
+    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOME": "/root",
+    "LC_ALL": "C.UTF-8",
+    "DEBIAN_FRONTEND": "noninteractive",
+}
+
+
+class Failure(Exception):
+    def __init__(self, code, advice):
+        self.code = code
+        super().__init__(advice)
+
+
+def run(args, code, advice, capture=False):
+    result = subprocess.run(
+        args,
+        check=False,
+        env=ENV,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE if capture else None,
+    )
+    if result.returncode:
+        raise Failure(code, advice)
+    return result.stdout
+
+
+def live():
+    return (
+        "boot=live" in Path("/proc/cmdline").read_text().split()
+        or Path("/run/live/medium").exists()
+    )
+
+
+def status():
+    if live():
+        return "Live · автообновления отключены. Можно проверить встроенные пакеты без сети."
+    try:
+        with LOCK.open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return "Обновление выполняется. Дождитесь завершения перед выключением."
+    except (FileNotFoundError, PermissionError):
+        pass
+    if PENDING.exists():
+        return INTERRUPTED
+    timer = subprocess.run(
+        ["systemctl", "is-enabled", "--quiet", "vitro-upgrade.timer"],
+        check=False,
+        env=ENV,
+    )
+    mode = "включён" if timer.returncode == 0 else "отключён"
+    last = STATE / "last"
+    stamp = last.read_text().strip() if last.exists() else "Проверок пока не было."
+    return f"Таймер Debian Security {mode}. {stamp}"
+
+
+def verify():
+    bad = "Локальный архив повреждён. Сверьте SHA-256 ISO и заново запишите носитель."
+    try:
+        release = run(
+            [
+                "gpgv",
+                "--keyring",
+                "/usr/share/keyrings/vitro.gpg",
+                "--output",
+                "-",
+                REPO / "InRelease",
+            ],
+            21,
+            bad,
+            True,
+        )
+        index = (REPO / "Packages").read_bytes()
+        hashes = release.split(b"\nSHA256:\n", 1)[1].split(b"\nSHA512:", 1)[0]
+        rows = [row.split() for row in hashes.splitlines()]
+        for name, content in (
+            (b"Packages", index),
+            (b"Packages.gz", (REPO / "Packages.gz").read_bytes()),
+        ):
+            expected = [
+                hashlib.sha256(content).hexdigest().encode(),
+                str(len(content)).encode(),
+                name,
+            ]
+            if expected not in rows:
+                raise Failure(21, bad)
+        seen = set()
+        for block in index.decode().strip().split("\n\n"):
+            fields = dict(
+                line.split(": ", 1)
+                for line in block.splitlines()
+                if ": " in line and not line.startswith(" ")
+            )
+            name = fields["Package"]
+            path = REPO / fields["Filename"]
+            if (
+                name in seen
+                or path.parent != REPO
+                or path.is_symlink()
+                or path.suffix != ".deb"
+            ):
+                raise Failure(21, bad)
+            with path.open("rb") as f:
+                if hashlib.file_digest(f, "sha256").hexdigest() != fields["SHA256"]:
+                    raise Failure(21, f"Ошибка SHA-256 пакета {name}. {bad}")
+            seen.add(name)
+        if seen != PACKAGES:
+            raise Failure(21, bad)
+    except (OSError, KeyError, ValueError, IndexError) as e:
+        raise Failure(21, f"{bad} ({e})") from e
+    print("Подпись и SHA-256 семи встроенных пакетов VitroOS проверены.")
+
+
+def record(path, text):
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w") as out:
+        out.write(text + "\n")
+        out.flush()
+        os.fsync(out.fileno())
+    temporary.replace(path)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def audit():
+    advice = "Проверьте sudo dpkg --audit и завершите незаконченные операции dpkg."
+    if run(["dpkg", "--audit"], 25, advice, True).strip():
+        raise Failure(25, advice)
+
+
+def guard_space(extra=0):
+    for path in ("/", "/usr", "/var", "/boot"):
+        minimum = 128 if path == "/boot" else 512
+        if shutil.disk_usage(path).free < minimum * MIB + (
+            0 if path == "/boot" else extra
+        ):
+            raise Failure(
+                26, f"Мало места в {path}. Освободите место и повторите обновление."
+            )
+    memory = {
+        line.split()[0]: int(line.split()[1])
+        for line in Path("/proc/meminfo").read_text().splitlines()
+    }
+    if (
+        memory["MemAvailable:"] < 96 * 1024
+        or memory["MemAvailable:"] + memory["SwapFree:"] < 192 * 1024
+    ):
+        raise Failure(
+            26,
+            "Недостаточно свободной памяти. Закройте браузер и приложения и повторите проверку.",
+        )
+
+
+def upgrade(work, check_only):
+    guard_space()
+    work.chmod(0o755)
+    sources = work / "security.list"
+    sources.write_text(SECURITY)
+    for folder in ("lists", "archives"):
+        (work / folder / "partial").mkdir(parents=True)
+    apt = ["apt-get"]
+    for option in (
+        f"Dir::Etc::sourcelist={sources}",
+        "Dir::Etc::sourceparts=-",
+        f"Dir::State::lists={work}/lists",
+        f"Dir::Cache::archives={work}/archives",
+        "Dir::Cache::pkgcache=",
+        "Dir::Cache::srcpkgcache=",
+        "Acquire::Languages=none",
+        "Acquire::Retries=1",
+        "Acquire::https::Timeout=15",
+        "Acquire::http::Timeout=15",
+        "APT::Update::Error-Mode=any",
+        "Acquire::Check-Valid-Until=true",
+        "Acquire::AllowInsecureRepositories=false",
+        "APT::Get::AllowUnauthenticated=false",
+        "APT::Get::Allow-Downgrades=false",
+        "APT::Get::Upgrade-Allow-New=false",
+        "DPkg::Lock::Timeout=10",
+        "Dpkg::Options::=--force-confold",
+    ):
+        apt += ["-o", option]
+    print("Проверяю подписанный индекс Debian Security…", flush=True)
+    run(
+        apt + ["update"],
+        22,
+        "Не удалось проверить источник Debian Security. Проверьте сеть, дату, ca-certificates и ключи Debian.",
+    )
+    safe = apt + ["-y", "--no-remove", "upgrade"]
+    refused = "Небезопасный план. Проверьте зависимости, блокировки и приоритеты APT."
+    plan = run(safe + ["--simulate"], 23, refused, True).decode(errors="replace")
+    packages = {}
+    for line in plan.splitlines():
+        if line.startswith(("Remv ", "Purg ")):
+            raise Failure(23, refused)
+        if line.startswith("Inst "):
+            match = re.match(r"Inst (\S+) \[([^\]]+)\] \((\S+)", line)
+            if not match:
+                raise Failure(23, refused)
+            name, old, new = match.groups()
+            run(
+                ["dpkg", "--compare-versions", new, "gt", old],
+                23,
+                f"Запрещено понижение версии {name}.",
+            )
+            packages[name] = new
+            print(f"{name} · {old} → {new}")
+    if not packages:
+        return (
+            "Доступных исправлений Debian Security без изменения состава пакетов нет."
+        )
+    if check_only:
+        return f"Можно обновить пакетов — {len(packages)}. Для установки запустите vitro-update --apply."
+    run(
+        safe + ["--download-only"],
+        24,
+        "Загрузка не завершена. Проверьте сеть и место на диске. Установка не начата.",
+    )
+    size = 0
+    for archive in (work / "archives").glob("*.deb"):
+        kb = run(
+            ["dpkg-deb", "-f", archive, "Installed-Size"],
+            24,
+            "Ошибка чтения DEB.",
+            True,
+        )
+        size += int(kb.strip() or 0) * 1024
+    guard_space(size)
+    audit()
+    if run(safe + ["--simulate"], 23, refused, True).decode(errors="replace") != plan:
+        raise Failure(
+            23, "Состав пакетов изменился за время загрузки. Повторите проверку."
+        )
+    record(PENDING, "\n".join(f"{p}={v}" for p, v in packages.items()))
+    run(
+        safe + ["--no-download"],
+        25,
+        "Установка не завершена. Проверьте sudo dpkg --audit и журнал APT.",
+    )
+    audit()
+    for package, version in packages.items():
+        bad = f"Проверьте состояние {package} через dpkg -s."
+        result = run(
+            ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", package],
+            25,
+            bad,
+            True,
+        )
+        if result.decode() != f"installed {version}":
+            raise Failure(25, bad)
+    PENDING.unlink()
+    return f"Успешно обновлено пакетов — {len(packages)}."
+
+
+def main(action):
+    if action == "status":
+        print(status())
+        return
+    if action not in ("check", "apply", "auto", "verify"):
+        raise Failure(2, "Допустимые действия — status, verify, check, apply, auto.")
+    if action == "verify" or (live() and action == "check"):
+        verify()
+        return
+    if live():
+        if action == "auto":
+            print(status())
+            return
+        raise Failure(
+            10,
+            "В Live обновление не сохраняется. Скачайте новый ISO или установите систему на диск.",
+        )
+    if os.geteuid() != 0:
+        raise Failure(2, "Используйте sudo /usr/local/sbin/vitro-upgrade " + action)
+    with LOCK.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise Failure(
+                20, "Другая проверка уже идёт. Дождитесь её завершения."
+            ) from e
+        STATE.mkdir(exist_ok=True)
+        if PENDING.exists():
+            raise Failure(25, INTERRUPTED)
+        message = None
+        try:
+            audit()
+            with tempfile.TemporaryDirectory(
+                prefix="vitro-upgrade-", dir="/var/cache"
+            ) as directory:
+                message = upgrade(Path(directory), action == "check")
+        except Failure as err:
+            message = str(err)
+            raise
+        finally:
+            if message is not None:
+                record(
+                    STATE / "last",
+                    datetime.now().strftime("%Y-%m-%d %H:%M · ") + message,
+                )
+        print(message)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1] if len(sys.argv) == 2 else "")
+    except Failure as err:
+        print(err, file=sys.stderr)
+        sys.exit(err.code)
+    except (OSError, ValueError) as err:
+        print(
+            f"Ошибка обновления. Проверьте место на диске, права и журнал APT. {err}",
+            file=sys.stderr,
+        )
+        sys.exit(27)
