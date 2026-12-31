@@ -7,7 +7,7 @@ BUILD="/tmp/vitro-build"
 CHROOT="$BUILD/chroot"
 ISO_DIR="$BUILD/iso"
 OUT_DIR="$WORK/output"
-ISO_NAME="vitro-os-3.2-amd64.iso"
+ISO_NAME="vitro-os-3.2.1-amd64.iso"
 
 mkdir -p "$BUILD" "$CHROOT" "$ISO_DIR/live" "$ISO_DIR/boot/grub/fonts" "$OUT_DIR"
 
@@ -306,7 +306,7 @@ if [ -f /usr/share/grub/unicode.pf2 ]; then
 fi
 
 grub-mkrescue -o "$OUT_DIR/$ISO_NAME" "$ISO_DIR" \
-    -- -volid "VITRO_OS_3_2"
+    -- -volid "VITRO_OS_3_2_1"
 
 ls -lh "$OUT_DIR/$ISO_NAME"
 (cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")

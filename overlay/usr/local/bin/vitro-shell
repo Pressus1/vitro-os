@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VitroOS 3.2 — Unified Spatial Glass Shell (vitro-shell)
+VitroOS 3.2.1 — Unified Spatial Glass Shell (vitro-shell)
 4 cohesive frosted-glass surfaces in one lightweight process:
   1. Left Vertical Glass Spine (Apps with live running-glow indicator, Workspaces, RU/EN, Power)
   2. Top-Right Telemetry Glass Island (Cairo RAM Ring, Open Windows, Quick Control Popover toggle, Clock)
@@ -364,7 +364,7 @@ class VitroSpatialShell:
             (["firefox-esr", "web-browser"], "Браузер (Super+B)", ["firefox-esr"], "firefox-esr"),
             (["utilities-terminal", "xfce4-terminal"], "Терминал (Super+T)", ["xfce4-terminal"], "xfce4-terminal"),
             (["accessories-text-editor", "mousepad"], "Заметки", ["mousepad"], "mousepad"),
-            (["preferences-system", "applications-system"], "Студия Vitro 3.2 (Super+I)", ["/usr/local/bin/vitro-studio"], "vitro-studio"),
+            (["preferences-system", "applications-system"], "Студия Vitro 3.2.1 (Super+I)", ["/usr/local/bin/vitro-studio"], "vitro-studio"),
         ]
         for icons, tip, cmd, proc_pat in apps:
             btn = Gtk.Button()
@@ -467,7 +467,7 @@ class VitroSpatialShell:
         vb.set_margin_top(14); vb.set_margin_bottom(14); vb.set_margin_start(16); vb.set_margin_end(16)
         qp.add(vb)
 
-        hdr = Gtk.Label(label="БЫСТРЫЙ ПУЛЬТ VITRO 3.2")
+        hdr = Gtk.Label(label="БЫСТРЫЙ ПУЛЬТ VITRO 3.2.1")
         hdr.set_xalign(0); hdr.get_style_context().add_class("desk-brand")
         vb.pack_start(hdr, False, False, 0)
 
@@ -508,7 +508,7 @@ class VitroSpatialShell:
         self.desk.add(root)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        brand = Gtk.Label(label="VITRO OS 3.2  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
+        brand = Gtk.Label(label="VITRO OS 3.2.1  ·  SPATIAL GLASS"); brand.set_xalign(0); brand.get_style_context().add_class("desk-brand")
         mcp = Gtk.Label(label="● MCP + 8 НАВЫКОВ"); mcp.get_style_context().add_class("mcp-badge")
         self.col_btn = Gtk.Button(label="−"); self.col_btn.get_style_context().add_class("mini-toggle")
         self.col_btn.set_tooltip_text("Свернуть / развернуть карточку")

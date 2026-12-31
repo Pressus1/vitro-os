@@ -147,6 +147,28 @@ button.st-accent:hover {
 """
 
 
+def top_processes():
+    """Read resident pages directly. Processes can disappear during the walk."""
+    page_kib = os.sysconf("SC_PAGE_SIZE") // 1024
+    rows = []
+    with os.scandir("/proc") as entries:
+        for entry in entries:
+            if not entry.name.isdecimal():
+                continue
+            try:
+                with open(entry.path + "/statm", encoding="ascii") as f:
+                    rss = int(f.read().split()[1]) * page_kib
+                if rss == 0:
+                    continue
+                with open(entry.path + "/comm", encoding="utf-8", errors="replace") as f:
+                    name = " ".join(f.read().split())
+                rows.append((rss, name))
+            except (OSError, ValueError, IndexError):
+                continue
+    return "\n".join(f"{name[:18]:<18} {rss / 1024:4.0f} МиБ"
+                     for rss, name in sorted(rows, reverse=True)[:5])
+
+
 def mem_stats():
     info = {}
     with open("/proc/meminfo", encoding="utf-8") as f:
@@ -207,7 +229,7 @@ class DualRingWidget(Gtk.DrawingArea):
 
 class VitroStudio(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Студия Vitro 2.1")
+        super().__init__(title="Студия Vitro 3.2.1")
         self.set_wmclass("Vitro-studio", "Vitro-studio")
         self.set_default_size(860, 560)
         self.set_position(Gtk.WindowPosition.CENTER)
@@ -282,6 +304,8 @@ class VitroStudio(Gtk.Window):
 
     def select_page(self, key):
         self.stack.set_visible_child_name(key)
+        if key == "ram":
+            self.refresh_ram()
         for k, b in self.nav_btns.items():
             ctx = b.get_style_context()
             ctx.remove_class("nav-item")
@@ -396,7 +420,7 @@ class VitroStudio(Gtk.Window):
             ("Статус ОЗУ", "vitro_system_status", {}),
             ("Список навыков", "vitro_list_skills", {}),
             ("Турбо-ОЗУ", "vitro_boost_ram", {}),
-            ("Тест-уведомление", "vitro_notify", {"title": "Vitro MCP 2.1", "message": "Инструмент MCP отработал успешно"}),
+            ("Тест-уведомление", "vitro_notify", {"title": "Vitro MCP 3.2.1", "message": "Инструмент MCP отработал успешно"}),
         ]:
             b = Gtk.Button(label=f"▶ {lbl}")
             b.get_style_context().add_class("st-accent")
@@ -430,7 +454,7 @@ class VitroStudio(Gtk.Window):
         arow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         b1 = Gtk.Button(label="⚡ Турбо-очистка ОЗУ")
         b1.get_style_context().add_class("st-accent")
-        b1.connect("clicked", lambda _w: (subprocess.Popen(["/usr/local/bin/vitro-skill", "run", "ram-boost"]), GLib.timeout_add(400, self.refresh_ram)))
+        b1.connect("clicked", lambda _w: (subprocess.Popen(["/usr/local/bin/vitro-skill", "run", "ram-boost"]), GLib.timeout_add(400, self.refresh_once)))
         b2 = Gtk.Button(label="Открыть htop")
         b2.get_style_context().add_class("st-btn")
         b2.connect("clicked", lambda _w: subprocess.Popen(["xfce4-terminal", "-e", "htop"]))
@@ -446,17 +470,16 @@ class VitroStudio(Gtk.Window):
         p.pack_start(c2, False, False, 0)
         return p
 
+    def refresh_once(self):
+        self.refresh_ram()
+        return GLib.SOURCE_REMOVE
+
     def refresh_ram(self):
+        if not self.get_mapped() or self.stack.get_visible_child_name() != "ram":
+            return GLib.SOURCE_CONTINUE
         u, t, su, st = mem_stats()
         self.dual_ring.set_data(u, t, su, st)
-        try:
-            out = subprocess.check_output(
-                ["sh", "-c", "ps -eo comm,rss --sort=-rss | awk 'NR>1 && NR<=6 {printf \"%-18s %4d МБ\\n\", $1, $2/1024}'"],
-                text=True, stderr=subprocess.DEVNULL
-            )
-            self.top_proc_lbl.set_text(out.strip())
-        except Exception:
-            pass
+        self.top_proc_lbl.set_text(top_processes())
         return True
 
     def page_sys(self):
@@ -475,7 +498,7 @@ class VitroStudio(Gtk.Window):
         c1.pack_start(g, False, False, 2)
         p.pack_start(c1, False, False, 0)
 
-        c2 = self.card("УСТАНОВКА VITROOS 2.1 НА SSD / HDD")
+        c2 = self.card("УСТАНОВКА VITROOS 3.2.1 НА SSD / HDD")
         bi = Gtk.Button(label="💿 Запустить мастер установки на диск")
         bi.get_style_context().add_class("st-accent")
         bi.connect("clicked", lambda _w: subprocess.Popen(["xfce4-terminal", "-e", "sudo /usr/local/bin/vitro-install"]))

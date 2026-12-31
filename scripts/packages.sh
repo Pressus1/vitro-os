@@ -9,7 +9,7 @@ export GNUPGHOME=/tmp/vitro-build/signing
 mkdir -p "$repo" "$GNUPGHOME" "$root/usr/share/keyrings" "$root/etc/apt/sources.list.d"
 chmod 700 "$GNUPGHOME"
 rm -f "$repo"/*.deb "$repo"/{Packages,Packages.gz,Release,InRelease}
-version=${VITRO_VERSION:-3.2.0-1}
+version=${VITRO_VERSION:-3.2.1-1}
 begin() {
     rm -rf "$stage"
     mkdir -p "$stage"/{DEBIAN,usr/bin,usr/share/applications}

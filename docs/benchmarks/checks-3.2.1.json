@@ -1,0 +1,875 @@
+[
+  {
+    "id": 1,
+    "check": "512 МиБ, THP never",
+    "before": "pass",
+    "before_evidence": "[never] 98.17 МиБ, CPU 0.075%, Δtasks 10, t=22.98–42.99",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "[never] 99.37 МиБ, CPU 0.05%, Δtasks 10, t=22.98–42.99"
+  },
+  {
+    "id": 2,
+    "check": "512 МиБ, THP always",
+    "before": "fail",
+    "before_evidence": "[never] 99.04 МиБ, CPU 0.075%, Δtasks 10, t=22.95–42.96",
+    "action": "Явно включить THP после загрузки на малой памяти и повторить.",
+    "after": "pass",
+    "after_evidence": "[always] 162.89 МиБ, CPU 0.0%, Δtasks 10, t=22.96–42.96\nВключение в sysfs после старта. Время загрузки №8 измерено до записи."
+  },
+  {
+    "id": 3,
+    "check": "1024 МиБ, THP never",
+    "before": "pass",
+    "before_evidence": "[never] 120.04 МиБ, CPU 0.05%, Δtasks 10, t=22.99–42.99",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "[never] 121.43 МиБ, CPU 0.05%, Δtasks 11, t=22.86–42.87"
+  },
+  {
+    "id": 4,
+    "check": "1024 МиБ, THP always",
+    "before": "pass",
+    "before_evidence": "[always] 244.58 МиБ, CPU 0.0%, Δtasks 10, t=22.97–42.98",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "[always] 249.47 МиБ, CPU 0.025%, Δtasks 10, t=22.95–42.96"
+  },
+  {
+    "id": 5,
+    "check": "2048 МиБ, THP never",
+    "before": "pass",
+    "before_evidence": "[never] 139.07 МиБ, CPU 0.0%, Δtasks 8, t=41.99–62.0",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "[never] 141.66 МиБ, CPU 0.075%, Δtasks 8, t=41.97–61.98"
+  },
+  {
+    "id": 6,
+    "check": "2048 МиБ, THP always",
+    "before": "pass",
+    "before_evidence": "[always] 255.5 МиБ, CPU 0.05%, Δtasks 10, t=23.04–43.04",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "[always] 254.93 МиБ, CPU 0.025%, Δtasks 10, t=22.94–42.95"
+  },
+  {
+    "id": 7,
+    "check": "Старт 512, запрос never",
+    "before": "pass",
+    "before_evidence": "4.08 с до нижней панели, фактически never",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "4.21 с до нижней панели, фактически never"
+  },
+  {
+    "id": 8,
+    "check": "Старт 512, запрос always",
+    "before": "pass",
+    "before_evidence": "4.62 с до нижней панели, фактически never",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "4.34 с до нижней панели, фактически always"
+  },
+  {
+    "id": 9,
+    "check": "Старт 1024, запрос never",
+    "before": "pass",
+    "before_evidence": "4.30 с до нижней панели, фактически never",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "4.45 с до нижней панели, фактически never"
+  },
+  {
+    "id": 10,
+    "check": "Старт 1024, запрос always",
+    "before": "pass",
+    "before_evidence": "4.30 с до нижней панели, фактически always",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "3.81 с до нижней панели, фактически always"
+  },
+  {
+    "id": 11,
+    "check": "Старт 2048, запрос never",
+    "before": "pass",
+    "before_evidence": "4.57 с до нижней панели, фактически never",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "4.06 с до нижней панели, фактически never"
+  },
+  {
+    "id": 12,
+    "check": "Старт 2048, запрос always",
+    "before": "pass",
+    "before_evidence": "4.59 с до нижней панели, фактически always",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "4.06 с до нижней панели, фактически always"
+  },
+  {
+    "id": 13,
+    "check": "antiX 26.1 Full 2 ГиБ",
+    "before": "pass",
+    "before_evidence": "196.93 МиБ, CPU 0.651%, Δtasks 128, t=40.64–60.64",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "196.93 МиБ, CPU 0.651%, Δtasks 128, t=40.64–60.64"
+  },
+  {
+    "id": 14,
+    "check": "Mint 22.3 Xfce 2 ГиБ",
+    "before": "pass",
+    "before_evidence": "588.71 МиБ, CPU 0.025%, Δtasks 8, t=42.55–62.56",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "588.71 МиБ, CPU 0.025%, Δtasks 8, t=42.55–62.56"
+  },
+  {
+    "id": 15,
+    "check": "Размер ISO и SHA-256",
+    "before": "pass",
+    "before_evidence": "778956800 B, 3aee548c2860c926b15ab6b071557842fb38188feab9bebd98dc4538ffebc85d",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "779079680 B, fd6510cd4eac2757887c6f8e0f5b111dee82f52b7ba5299f42cdaca9d92bb212"
+  },
+  {
+    "id": 16,
+    "check": "SquashFS, тип и размер",
+    "before": "pass",
+    "before_evidence": "Filesystem size 696029905 bytes (679716.70 Kbytes / 663.79 Mbytes)\nCompression zstd",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Filesystem size 696155274 bytes (679839.13 Kbytes / 663.91 Mbytes)\nCompression zstd"
+  },
+  {
+    "id": 17,
+    "check": "След распакованного корня",
+    "before": "pass",
+    "before_evidence": "2244720\t.\n2005916\t.",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "2244724\t.\n2005939\t."
+  },
+  {
+    "id": 18,
+    "check": "Загрузка bios",
+    "before": "pass",
+    "before_evidence": "READY\n9.20 12.64\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "READY\n9.43 12.89\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE"
+  },
+  {
+    "id": 19,
+    "check": "Загрузка uefi",
+    "before": "pass",
+    "before_evidence": "READY\n9.11 12.54\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "READY\n9.23 12.75\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE"
+  },
+  {
+    "id": 20,
+    "check": "Загрузка fallback",
+    "before": "pass",
+    "before_evidence": "READY\n9.73 13.33\n6.1.0-58-amd64\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "READY\n10.68 13.69\n6.1.0-58-amd64\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE"
+  },
+  {
+    "id": 21,
+    "check": "Загрузка toram",
+    "before": "pass",
+    "before_evidence": "READY\n13.49 18.41\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nfindmnt /run/live/medium → /dev/shm (tmpfs), скриншот QEMU",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "READY\n13.42 17.83\n6.1.194-vitro\nalways madvise [never]\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nVirtual-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\nDONE\nfindmnt /run/live/medium → /dev/shm (tmpfs), скриншот QEMU"
+  },
+  {
+    "id": 22,
+    "check": "Активное ядро",
+    "before": "pass",
+    "before_evidence": "6.1.194-vitro",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "6.1.194-vitro"
+  },
+  {
+    "id": 23,
+    "check": "Режим THP по умолчанию",
+    "before": "pass",
+    "before_evidence": "boot=live locales=ru_RU.UTF-8 keyboard-layouts=us,ru quiet transparent_hugepage=never\nalways madvise [never]",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "boot=live locales=ru_RU.UTF-8 keyboard-layouts=us,ru quiet transparent_hugepage=never\nalways madvise [never]"
+  },
+  {
+    "id": 24,
+    "check": "MGLRU включён",
+    "before": "pass",
+    "before_evidence": "0x0007",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "0x0007"
+  },
+  {
+    "id": 25,
+    "check": "PSI для памяти",
+    "before": "pass",
+    "before_evidence": "some avg10=0.00 avg60=0.00 avg300=0.00 total=252\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=60",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "some avg10=0.00 avg60=0.00 avg300=0.00 total=302\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=83"
+  },
+  {
+    "id": 26,
+    "check": "ZRAM и zstd",
+    "before": "pass",
+    "before_evidence": "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/zram0                              partition\t500724\t\t0\t\t100\n[zstd]",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/zram0                              partition\t500724\t\t0\t\t100\n[zstd]"
+  },
+  {
+    "id": 27,
+    "check": "Параметры подкачки",
+    "before": "pass",
+    "before_evidence": "vm.swappiness = 100\nvm.page-cluster = 0",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "vm.swappiness = 100\nvm.page-cluster = 0"
+  },
+  {
+    "id": 28,
+    "check": "Лимит journald",
+    "before": "pass",
+    "before_evidence": "Storage=volatile\nRuntimeMaxUse=8M\nArchived and active journals take up 1.3M in the file system.",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Storage=volatile\nRuntimeMaxUse=8M\nArchived and active journals take up 1.3M in the file system."
+  },
+  {
+    "id": 29,
+    "check": "linux-vitro",
+    "before": "pass",
+    "before_evidence": "Package: linux-vitro\nVersion: 6.1.194+3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: linux-vitro\nVersion: 6.1.194+3.1.0-1\nStatus: install ok installed"
+  },
+  {
+    "id": 30,
+    "check": "vitro-ai",
+    "before": "pass",
+    "before_evidence": "Package: vitro-ai\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-ai\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 31,
+    "check": "vitro-desktop",
+    "before": "pass",
+    "before_evidence": "Package: vitro-desktop\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-desktop\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 32,
+    "check": "vitro-files",
+    "before": "pass",
+    "before_evidence": "Package: vitro-files\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-files\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 33,
+    "check": "vitro-drivers",
+    "before": "pass",
+    "before_evidence": "Package: vitro-drivers\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-drivers\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 34,
+    "check": "vitro-store",
+    "before": "pass",
+    "before_evidence": "Package: vitro-store\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-store\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 35,
+    "check": "vitro-update",
+    "before": "pass",
+    "before_evidence": "Package: vitro-update\nVersion: 3.1.0-1\nStatus: install ok installed",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Package: vitro-update\nVersion: 3.2.1-1\nStatus: install ok installed"
+  },
+  {
+    "id": 36,
+    "check": "Подпись InRelease",
+    "before": "pass",
+    "before_evidence": "gpgv: Signature made Tue Dec 15 13:56:07 2026 UTC\ngpgv:                using EDDSA key 41C24ACBD22BEA8B1A2D7E255090FF2EC4CEF383\ngpgv: Good signature from \"Vitro Local Archive\"",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "gpgv: Signature made Thu Dec 31 18:04:06 2026 UTC\ngpgv:                using EDDSA key 892A010246FA19CEE5C662060CBDC9D47CF88C46\ngpgv: Good signature from \"Vitro Local Archive\""
+  },
+  {
+    "id": 37,
+    "check": "Хеши всех семи DEB",
+    "before": "pass",
+    "before_evidence": "./linux-vitro_6.1.194+3.1.0-1_amd64.deb: OK\n./vitro-ai_3.1.0-1_amd64.deb: OK\n./vitro-desktop_3.1.0-1_amd64.deb: OK\n./vitro-drivers_3.1.0-1_amd64.deb: OK\n./vitro-files_3.1.0-1_amd64.deb: OK\n./vitro-store_3.1.0-1_amd64.deb: OK\n./vitro-update_3.1.0-1_amd64.deb: OK",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "./linux-vitro_6.1.194+3.1.0-1_amd64.deb: OK\n./vitro-ai_3.2.1-1_amd64.deb: OK\n./vitro-desktop_3.2.1-1_amd64.deb: OK\n./vitro-drivers_3.2.1-1_amd64.deb: OK\n./vitro-files_3.2.1-1_amd64.deb: OK\n./vitro-store_3.2.1-1_amd64.deb: OK\n./vitro-update_3.2.1-1_amd64.deb: OK"
+  },
+  {
+    "id": 38,
+    "check": "Доверие APT ограничено ключом",
+    "before": "pass",
+    "before_evidence": "deb [signed-by=/usr/share/keyrings/vitro.gpg] file:/opt/vitro/packages ./\n        500 file:/opt/vitro/packages ./ Packages",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "deb [signed-by=/usr/share/keyrings/vitro.gpg] file:/opt/vitro/packages ./\n        500 file:/opt/vitro/packages ./ Packages"
+  },
+  {
+    "id": 39,
+    "check": "Аудит dpkg",
+    "before": "pass",
+    "before_evidence": "dpkg --audit:",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "dpkg --audit:"
+  },
+  {
+    "id": 40,
+    "check": "Нет закрытого ключа APT в Live",
+    "before": "pass",
+    "before_evidence": "0 private key files",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "0 private key files"
+  },
+  {
+    "id": 41,
+    "check": "ИИ не запущен в простое",
+    "before": "pass",
+    "before_evidence": "idle",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "idle"
+  },
+  {
+    "id": 42,
+    "check": "Выбор AVX2",
+    "before": "pass",
+    "before_evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 854 МиБ · контекст 512",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 853 МиБ · контекст 512"
+  },
+  {
+    "id": 43,
+    "check": "Выбор portable",
+    "before": "pass",
+    "before_evidence": "CPU 2/2 · /usr/lib/vitro/llama-portable · доступно 854 МиБ · контекст 512",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "CPU 2/2 · /usr/lib/vitro/llama-portable · доступно 855 МиБ · контекст 512"
+  },
+  {
+    "id": 44,
+    "check": "Лимит потоков",
+    "before": "pass",
+    "before_evidence": "CPU 1/2 · /usr/lib/vitro/llama-avx2 · доступно 853 МиБ · контекст 512",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "CPU 1/2 · /usr/lib/vitro/llama-avx2 · доступно 855 МиБ · контекст 512"
+  },
+  {
+    "id": 45,
+    "check": "Нулевая параллельность",
+    "before": "pass",
+    "before_evidence": "rc=2",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "rc=2"
+  },
+  {
+    "id": 46,
+    "check": "Отсутствующий GGUF",
+    "before": "pass",
+    "before_evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 853 МиБ · контекст 512\nНет модели /tmp/missing.gguf\nrc=1",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "CPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 854 МиБ · контекст 512\nНет модели /tmp/missing.gguf\nrc=1"
+  },
+  {
+    "id": 47,
+    "check": "Ошибочный GGUF",
+    "before": "pass",
+    "before_evidence": "rc=1\nllama_model_load_from_file_impl: failed to load model\ncommon_init_from_params: failed to load model '/tmp/bad.gguf'\nmain: error: unable to load model",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "rc=1\nllama_model_load_from_file_impl: failed to load model\ncommon_init_from_params: failed to load model '/tmp/bad.gguf'\nmain: error: unable to load model"
+  },
+  {
+    "id": 48,
+    "check": "Тестовый GGUF, целостность",
+    "before": "pass",
+    "before_evidence": "270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d  /tmp/test.gguf",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d  /tmp/test.gguf"
+  },
+  {
+    "id": 49,
+    "check": "Генерация AVX2",
+    "before": "pass",
+    "before_evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 851 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.08 ms /    11 runs   (    0.01 ms per token, 144736.84 tokens per second)\nllama_perf_context_print:        load time =      46.06 ms\nllama_perf_context_print: prompt eval time =       0.39 ms /     3 tokens (    0.13 ms per token,  7792.21 tokens per second)\nllama_perf_context_print:        eval time =       0.68 ms /     7 runs   (    0.10 ms per token, 10233.92 tokens per second)\nllama_perf_context_print:       total time =      46.91 ms /    10 tokens",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-avx2 · доступно 854 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.07 ms /    11 runs   (    0.01 ms per token, 150684.93 tokens per second)\nllama_perf_context_print:        load time =      61.79 ms\nllama_perf_context_print: prompt eval time =       0.32 ms /     3 tokens (    0.11 ms per token,  9493.67 tokens per second)\nllama_perf_context_print:        eval time =       0.64 ms /     7 runs   (    0.09 ms per token, 10937.50 tokens per second)\nllama_perf_context_print:       total time =      62.57 ms /    10 tokens"
+  },
+  {
+    "id": 50,
+    "check": "Генерация --portable",
+    "before": "pass",
+    "before_evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-portable · доступно 852 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.07 ms /    11 runs   (    0.01 ms per token, 152777.78 tokens per second)\nllama_perf_context_print:        load time =      16.64 ms\nllama_perf_context_print: prompt eval time =       0.35 ms /     3 tokens (    0.12 ms per token,  8522.73 tokens per second)\nllama_perf_context_print:        eval time =       0.90 ms /     7 runs   (    0.13 ms per token,  7795.10 tokens per second)\nllama_perf_context_print:       total time =      17.69 ms /    10 tokens",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "rc=0\nCPU 2/2 · /usr/lib/vitro/llama-portable · доступно 853 МиБ · контекст 512\nsampler chain: logits -> logit-bias -> penalties -> dry -> top-n-sigma -> top-k -> typical -> top-p -> min-p -> xtc -> temp-ext -> dist \ngenerate: n_ctx = 512, n_batch = 64, n_predict = 8, n_keep = 1\n\n a time, there was a little g\n\nllama_perf_sampler_print:    sampling time =       0.07 ms /    11 runs   (    0.01 ms per token, 150684.93 tokens per second)\nllama_perf_context_print:        load time =      19.00 ms\nllama_perf_context_print: prompt eval time =       0.41 ms /     3 tokens (    0.14 ms per token,  7389.16 tokens per second)\nllama_perf_context_print:        eval time =       0.92 ms /     7 runs   (    0.13 ms per token,  7616.97 tokens per second)\nllama_perf_context_print:       total time =      20.07 ms /    10 tokens"
+  },
+  {
+    "id": 51,
+    "check": "Диагностика PCI",
+    "before": "pass",
+    "before_evidence": "0000:00:01.0  0x8086  0x060100  —\n0000:00:00.0  0x8086  0x060000  —\n0000:00:01.3  0x8086  0x068000  —\n0000:00:03.0  0x1af4  0x010000  virtio-pci",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "0000:00:01.0  0x8086  0x060100  —\n0000:00:00.0  0x8086  0x060000  —\n0000:00:01.3  0x8086  0x068000  —\n0000:00:03.0  0x1af4  0x010000  virtio-pci"
+  },
+  {
+    "id": 52,
+    "check": "APT отклоняет неверное имя",
+    "before": "pass",
+    "before_evidence": "Введите имя пакета Debian, например telegram-desktop.\nrc=2",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Введите имя пакета Debian, например telegram-desktop.\nrc=2"
+  },
+  {
+    "id": 53,
+    "check": "MCP initialize",
+    "before": "pass",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 53, \"result\": {\"protocolVersion\": \"2024-11-05\", \"capabilities\": {\"tools\": {}, \"resources\": {}}, \"serverInfo\": {\"name\": \"vitro-os-mcp\", \"version\": \"2.0.0\"}}}",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 53, \"result\": {\"protocolVersion\": \"2024-11-05\", \"capabilities\": {\"tools\": {}, \"resources\": {}}, \"serverInfo\": {\"name\": \"vitro-os-mcp\", \"version\": \"3.2.1\"}}}"
+  },
+  {
+    "id": 54,
+    "check": "MCP 8 инструментов",
+    "before": "pass",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 54, \"result\": {\"tools\": [{\"name\": \"vitro_system_status\", \"description\": \"Get live VitroOS 2.0 system telemetry: RAM usage, ZRAM swap, glass mode, wallpaper, kernel.\", \"inputSchema\": {\"type\": \"object\", \"properties\": {}, \"required\": []}}, {\"name\": \"vitro_set_glass_mode\", \"description\": \"Change VitroOS frosted glass blur mode live (deep, standard, soft, lite, off).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"mode\": {\"type\": \"string\", \"enum\": [\"deep\", \"standard\", \"soft\", \"lite\", \"off\"]}}, \"required\": [\"mode\"]}}, {\"name\": \"vitro_switch_wallpaper\", \"description\": \"Switch the active sculptural glass wallpaper scene (eclipse, quartz, monolith).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"scene\": {\"type\": \"string\", \"enum\": [\"eclipse\", \"quartz\", \"monolith\"]}}, \"required\": [\"scene\"]}}, {\"name\": \"vitro_boost_ram\", \"description\": \"Drop Linux page caches and re",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 54, \"result\": {\"tools\": [{\"name\": \"vitro_system_status\", \"description\": \"Get live VitroOS 3.2.1 system telemetry: RAM usage, ZRAM swap, glass mode, wallpaper, kernel.\", \"inputSchema\": {\"type\": \"object\", \"properties\": {}, \"required\": []}}, {\"name\": \"vitro_set_glass_mode\", \"description\": \"Change VitroOS frosted glass blur mode live (deep, standard, soft, lite, off).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"mode\": {\"type\": \"string\", \"enum\": [\"deep\", \"standard\", \"soft\", \"lite\", \"off\"]}}, \"required\": [\"mode\"]}}, {\"name\": \"vitro_switch_wallpaper\", \"description\": \"Switch the active sculptural glass wallpaper scene (eclipse, quartz, monolith).\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"scene\": {\"type\": \"string\", \"enum\": [\"eclipse\", \"quartz\", \"monolith\"]}}, \"required\": [\"scene\"]}}, {\"name\": \"vitro_boost_ram\", \"description\": \"Drop Linux page caches and "
+  },
+  {
+    "id": 55,
+    "check": "MCP 2 ресурса",
+    "before": "pass",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 55, \"result\": {\"resources\": [{\"uri\": \"vitro://system/status\", \"name\": \"VitroOS System Status\", \"mimeType\": \"application/json\"}, {\"uri\": \"vitro://skills/registry\", \"name\": \"VitroOS Skills Registry\", \"mimeType\": \"application/json\"}]}}",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 55, \"result\": {\"resources\": [{\"uri\": \"vitro://system/status\", \"name\": \"VitroOS System Status\", \"mimeType\": \"application/json\"}, {\"uri\": \"vitro://skills/registry\", \"name\": \"VitroOS Skills Registry\", \"mimeType\": \"application/json\"}]}}"
+  },
+  {
+    "id": 56,
+    "check": "MCP версия ОС",
+    "before": "fail",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 56, \"result\": {\"contents\": [{\"uri\": \"vitro://system/status\", \"mimeType\": \"application/json\", \"text\": \"{\\\"os\\\": \\\"VitroOS 2.0 (Spatial Glass Edition)\\\", \\\"kernel\\\": \\\"6.1.194-vitro\\\", \\\"ram_used_mb\\\": 129, \\\"ram_total_mb\\\": 977, \\\"zram_used_mb\\\": 0, \\\"zram_total_mb\\\": 488, \\\"glass_mode\\\": \\\"standard\\\", \\\"wallpaper\\\": \\\"vitro-eclipse.jpg\\\"}\"}]}}",
+    "action": "Исправить версию или валидацию JSON-RPC.",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 56, \"result\": {\"contents\": [{\"uri\": \"vitro://system/status\", \"mimeType\": \"application/json\", \"text\": \"{\\\"os\\\": \\\"VitroOS 3.2.1\\\", \\\"kernel\\\": \\\"6.1.194-vitro\\\", \\\"ram_used_mb\\\": 128, \\\"ram_total_mb\\\": 977, \\\"zram_used_mb\\\": 0, \\\"zram_total_mb\\\": 488, \\\"glass_mode\\\": \\\"standard\\\", \\\"wallpaper\\\": \\\"vitro-eclipse.jpg\\\"}\"}]}}"
+  },
+  {
+    "id": 57,
+    "check": "MCP 8 навыков",
+    "before": "pass",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 57, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"[{\\\"id\\\": \\\"ram-boost\\\", \\\"name\\\": \\\"Турбо-ОЗУ\\\", \\\"icon\\\": \\\"⚡\\\", \\\"category\\\": \\\"Система\\\", \\\"description\\\": \\\"Сбросить файловые кэши и освободить максимум оперативной памяти\\\", \\\"keywords\\\": [\\\"озу\\\", \\\"память\\\", \\\"ram\\\", \\\"boost\\\", \\\"кэш\\\", \\\"очистить\\\"]}, {\\\"id\\\": \\\"glass-studio\\\", \\\"name\\\": \\\"Переключить стекло\\\", \\\"icon\\\": \\\"✦\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Циклически менять интенсивность матового стекла (Глубокое → Стандарт → Мягкое → Лёгкий)\\\", \\\"keywords\\\": [\\\"стекло\\\", \\\"blur\\\", \\\"размытие\\\", \\\"glass\\\", \\\"эффект\\\"]}, {\\\"id\\\": \\\"scene-switch\\\", \\\"name\\\": \\\"Сменить сцену обоев\\\", \\\"icon\\\": \\\"◈\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Переключить архитектурную стеклянную сцену (Eclipse / Quartz / Monolith)\\\", \\\"keywords\\\": [\\\"обои\\\", \\\"сцена\\\", \\\"фон\\\", \\\"wallpaper\\\", \\\"eclipse\\\", \\\"qu",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 57, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"[{\\\"id\\\": \\\"ram-boost\\\", \\\"name\\\": \\\"Турбо-ОЗУ\\\", \\\"icon\\\": \\\"⚡\\\", \\\"category\\\": \\\"Система\\\", \\\"description\\\": \\\"Сбросить файловые кэши и освободить максимум оперативной памяти\\\", \\\"keywords\\\": [\\\"озу\\\", \\\"память\\\", \\\"ram\\\", \\\"boost\\\", \\\"кэш\\\", \\\"очистить\\\"]}, {\\\"id\\\": \\\"glass-studio\\\", \\\"name\\\": \\\"Переключить стекло\\\", \\\"icon\\\": \\\"✦\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Циклически менять интенсивность матового стекла (Глубокое → Стандарт → Мягкое → Лёгкий)\\\", \\\"keywords\\\": [\\\"стекло\\\", \\\"blur\\\", \\\"размытие\\\", \\\"glass\\\", \\\"эффект\\\"]}, {\\\"id\\\": \\\"scene-switch\\\", \\\"name\\\": \\\"Сменить сцену обоев\\\", \\\"icon\\\": \\\"◈\\\", \\\"category\\\": \\\"Вид\\\", \\\"description\\\": \\\"Переключить архитектурную стеклянную сцену (Eclipse / Quartz / Monolith)\\\", \\\"keywords\\\": [\\\"обои\\\", \\\"сцена\\\", \\\"фон\\\", \\\"wallpaper\\\", \\\"eclipse\\\", \\\"qu"
+  },
+  {
+    "id": 58,
+    "check": "MCP запрет чужой команды",
+    "before": "pass",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 58, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{\\\"ok\\\": false, \\\"error\\\": \\\"Command not in allowlist: ['arandr', 'firefox-esr', 'mousepad', 'pavucontrol', 'pcmanfm', 'vitro-files', 'vitro-lens', 'vitro-studio', 'xfce4-terminal']\\\"}\"}]}}",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 58, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{\\\"ok\\\": false, \\\"error\\\": \\\"Command not in allowlist: ['arandr', 'firefox-esr', 'mousepad', 'pavucontrol', 'pcmanfm', 'vitro-files', 'vitro-lens', 'vitro-studio', 'xfce4-terminal']\\\"}\"}]}}"
+  },
+  {
+    "id": 59,
+    "check": "MCP неизвестный метод",
+    "before": "fail",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 59, \"result\": {}}",
+    "action": "Исправить версию или валидацию JSON-RPC.",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 59, \"error\": {\"code\": -32601, \"message\": \"Method not found\"}}"
+  },
+  {
+    "id": 60,
+    "check": "MCP неверный режим",
+    "before": "fail",
+    "before_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 60, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{\\\"ok\\\": true, \\\"mode\\\": \\\"invalid\\\"}\"}]}}",
+    "action": "Исправить версию или валидацию JSON-RPC.",
+    "after": "pass",
+    "after_evidence": "{\"jsonrpc\": \"2.0\", \"id\": 60, \"error\": {\"code\": -32602, \"message\": \"Unsupported value for mode\"}}"
+  },
+  {
+    "id": 61,
+    "check": "Super+E",
+    "before": "pass",
+    "before_evidence": "07ba2a120f715b5dd36a5bafe7f6daa5ef3a1e05edc7bcdbed888fd9558cbef4  example.AppImage\nФайлы Vitro",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "07ba2a120f715b5dd36a5bafe7f6daa5ef3a1e05edc7bcdbed888fd9558cbef4  example.AppImage\nФайлы Vitro"
+  },
+  {
+    "id": 62,
+    "check": "Ctrl+L",
+    "before": "pass",
+    "before_evidence": "Перейти в папку",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Перейти в папку"
+  },
+  {
+    "id": 63,
+    "check": "Ctrl+H",
+    "before": "pass",
+    "before_evidence": "Снимки dir и hidden",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Снимки dir и hidden"
+  },
+  {
+    "id": 64,
+    "check": "Ctrl+F",
+    "before": "pass",
+    "before_evidence": "Снимок filter, запрос beta",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Снимок filter, запрос beta"
+  },
+  {
+    "id": 65,
+    "check": "F2 с сохранением данных",
+    "before": "fail",
+    "before_evidence": " После конфликта имён повторное переименование в gamma не завершилось. Последующие проверки зависели от gamma.",
+    "action": "Скрывать диалог до открытия ошибки. Повторить цепочку F2 → конфликт → F2 → Delete.",
+    "after": "pass",
+    "after_evidence": "hello"
+  },
+  {
+    "id": 66,
+    "check": "Отказ замены занятого имени",
+    "before": "pass",
+    "before_evidence": "hello\nkeep",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "hello\nkeep"
+  },
+  {
+    "id": 67,
+    "check": "Отмена Delete",
+    "before": "fail",
+    "before_evidence": "cat: /home/vitro/qa/gamma: No such file or directory После конфликта имён повторное переименование в gamma не завершилось. Последующие проверки зависели от gamma.",
+    "action": "Скрывать диалог до открытия ошибки. Повторить цепочку F2 → конфликт → F2 → Delete.",
+    "after": "pass",
+    "after_evidence": "hello"
+  },
+  {
+    "id": 68,
+    "check": "Подтверждение Delete",
+    "before": "fail",
+    "before_evidence": "cat: /home/vitro/.local/share/Trash/files/gamma: No such file or directory После конфликта имён повторное переименование в gamma не завершилось. Последующие проверки зависели от gamma.",
+    "action": "Скрывать диалог до открытия ошибки. Повторить цепочку F2 → конфликт → F2 → Delete.",
+    "after": "pass",
+    "after_evidence": "hello"
+  },
+  {
+    "id": 69,
+    "check": "Метаданные корзины",
+    "before": "fail",
+    "before_evidence": "cat: /home/vitro/.local/share/Trash/info/gamma.trashinfo: No such file or directory После конфликта имён повторное переименование в gamma не завершилось. Последующие проверки зависели от gamma.",
+    "action": "Скрывать диалог до открытия ошибки. Повторить цепочку F2 → конфликт → F2 → Delete.",
+    "after": "pass",
+    "after_evidence": "[Trash Info]\nPath=/home/vitro/qa/gamma\nDeletionDate=2026-12-31T18:05:56"
+  },
+  {
+    "id": 70,
+    "check": "Двойной щелчок DEB",
+    "before": "pass",
+    "before_evidence": "1561 /usr/bin/vitro-store open /home/vitro/qa/test.deb",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1102 /usr/bin/vitro-store open /home/vitro/qa/test.deb"
+  },
+  {
+    "id": 71,
+    "check": "Отмена DEB",
+    "before": "pass",
+    "before_evidence": "cancelled",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "cancelled\nПосле Escape нет процессов vitro-store, apt-get и исполнимого бита на AppImage."
+  },
+  {
+    "id": 72,
+    "check": "Двойной щелчок AppImage",
+    "before": "pass",
+    "before_evidence": "1561 [vitro-store] <defunct>\n1586 /usr/bin/vitro-store open /home/vitro/qa/example.AppImage",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1129 /usr/bin/vitro-store open /home/vitro/qa/example.AppImage"
+  },
+  {
+    "id": 73,
+    "check": "Отмена AppImage без зомби",
+    "before": "fail",
+    "before_evidence": "Обработчик закрыт. В ps остались 1561 Z [vitro-store] и 1586 Z [vitro-store].",
+    "action": "Регистрировать наблюдатель завершения дочернего процесса в GLib.",
+    "after": "pass",
+    "after_evidence": "cancelled\nПосле Escape нет процессов vitro-store, apt-get и исполнимого бита на AppImage."
+  },
+  {
+    "id": 74,
+    "check": "Ctrl+Shift+N",
+    "before": "pass",
+    "before_evidence": "folder",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "folder"
+  },
+  {
+    "id": 75,
+    "check": "F5 после внешнего изменения",
+    "before": "pass",
+    "before_evidence": "Снимки new и refresh",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Снимки new и refresh"
+  },
+  {
+    "id": 76,
+    "check": "Lite → Glass",
+    "before": "pass",
+    "before_evidence": "1021 python3 /usr/local/bin/vitro-shell\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1172 python3 /usr/local/bin/vitro-shell\n1206 picom --config /home/vitro/.config/picom/xrender.conf -b\n20971523"
+  },
+  {
+    "id": 77,
+    "check": "Окно и PID в Glass",
+    "before": "pass",
+    "before_evidence": "830\n20971523 → 830\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "976\n20971523 → 976\n20971523"
+  },
+  {
+    "id": 78,
+    "check": "Композитор Glass",
+    "before": "fail",
+    "before_evidence": "1021 python3 /usr/local/bin/vitro-shell\n20971523",
+    "action": "Проверить XRender.",
+    "after": "pass",
+    "after_evidence": "1172 python3 /usr/local/bin/vitro-shell\n1206 picom --config /home/vitro/.config/picom/xrender.conf -b\n20971523"
+  },
+  {
+    "id": 79,
+    "check": "Glass, ≤10 задач за 10 с",
+    "before": "fail",
+    "before_evidence": "Δtasks=142\ncpu  176 0 281 9741 142 0 19 7 0 0\nprocesses 1146\ncpu  185 0 292 11720 142 0 19 7 0 0\nprocesses 1288",
+    "action": "Убрать внешние команды из обновлений Glass.",
+    "after": "pass",
+    "after_evidence": "Δtasks=2\ncpu  194 0 328 5808 153 0 19 42 0 0\nprocesses 1249\ncpu  196 0 329 7807 153 0 19 77 0 0\nprocesses 1251"
+  },
+  {
+    "id": 80,
+    "check": "Glass → Lite",
+    "before": "pass",
+    "before_evidence": "1297 /usr/bin/vitro-panel\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1255 /usr/bin/vitro-panel\n20971523"
+  },
+  {
+    "id": 81,
+    "check": "Окно и PID после возврата",
+    "before": "pass",
+    "before_evidence": "830\n20971523 → 830\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "976\n20971523 → 976\n20971523"
+  },
+  {
+    "id": 82,
+    "check": "Picom остановлен",
+    "before": "pass",
+    "before_evidence": "1297 /usr/bin/vitro-panel\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1255 /usr/bin/vitro-panel\n20971523"
+  },
+  {
+    "id": 83,
+    "check": "Быстрое двойное Super+G",
+    "before": "pass",
+    "before_evidence": "1384 /usr/bin/vitro-panel\n20971523",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "1339 /usr/bin/vitro-panel\n20971523"
+  },
+  {
+    "id": 84,
+    "check": "Сборка четырёх программ C++17",
+    "before": "pass",
+    "before_evidence": "apps/native/ai.cpp\napps/native/menu.cpp\napps/native/panel.cpp\napps/native/store.cpp",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "apps/native/ai.cpp\napps/native/menu.cpp\napps/native/panel.cpp\napps/native/store.cpp\nМодуль glass.cpp проверен с -fPIC -shared -Wl,-z,defs."
+  },
+  {
+    "id": 85,
+    "check": "Rust, обе копии ELF совпадают",
+    "before": "pass",
+    "before_evidence": "Machine:                           Advanced Micro Devices X86-64",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Machine:                           Advanced Micro Devices X86-64\ncargo build --release --locked --offline в Debian 12, 73 vendored crates"
+  },
+  {
+    "id": 86,
+    "check": "Синтаксис командных файлов",
+    "before": "pass",
+    "before_evidence": "ripts/packages.sh\noverlay/etc/skel/.config/openbox/autostart\noverlay/usr/local/bin/vitro-install\noverlay/usr/local/bin/vitro-kbd\noverlay/usr/local/bin/vitro-launcher\noverlay/usr/local/bin/vitro-lock\noverlay/usr/local/bin/vitro-picom-start\noverlay/usr/local/bin/vitro-ram\noverlay/usr/local/bin/vitro-screenshot\noverlay/usr/local/bin/vitro-session\noverlay/usr/local/bin/vitro-settings\noverlay/usr/local/bin/vitro-volume\noverlay/usr/local/bin/vitro-wifi",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "ripts/remaster.sh\noverlay/etc/skel/.config/openbox/autostart\noverlay/usr/local/bin/vitro-install\noverlay/usr/local/bin/vitro-kbd\noverlay/usr/local/bin/vitro-launcher\noverlay/usr/local/bin/vitro-lock\noverlay/usr/local/bin/vitro-picom-start\noverlay/usr/local/bin/vitro-ram\noverlay/usr/local/bin/vitro-screenshot\noverlay/usr/local/bin/vitro-session\noverlay/usr/local/bin/vitro-settings\noverlay/usr/local/bin/vitro-volume\noverlay/usr/local/bin/vitro-wifi"
+  },
+  {
+    "id": 87,
+    "check": "Синтаксис Python и XML",
+    "before": "pass",
+    "before_evidence": "7 скриптов и rc.xml",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "7 скриптов и rc.xml"
+  },
+  {
+    "id": 88,
+    "check": "События Lite, нет shell-опроса",
+    "before": "pass",
+    "before_evidence": "XKB, EWMH и poll",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "XKB, EWMH и poll"
+  },
+  {
+    "id": 89,
+    "check": "Glass и Студия без фоновых subprocess",
+    "before": "fail",
+    "before_evidence": "['return int(subprocess.check_output([\"xdotool\", \"get_desktop\"], text=True, stderr=subprocess.DEVNULL).strip())', 'out = subprocess.check_output([\"xprop\", \"-root\", \"_NET_CLIENT_LIST\"], text=True, stderr=subprocess.DEVNULL)', 'return subprocess.run([\"pgrep\", \"-f\", pattern], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0', 'kbd = subprocess.check_output([\"/usr/local/bin/vitro-kbd\", \"status\"], text=True, stderr=subprocess.DEVNULL).strip()', 'net = subprocess.check_output([\"/usr/local/bin/vitro-wifi\", \"status\"], text=True, stderr=subprocess.DEVNULL).strip()']",
+    "action": "Убрать вызовы команд из таймеров.",
+    "after": "pass",
+    "after_evidence": "Glass использует X11/GIO. В Студии проверены refresh_ram, top_processes, mem_stats и refresh_once. Чтение /proc только на видимой странице памяти. Проверка scripts/qa/studio.py внутри Live 3.2.1 показала 5 строк RSS, 0 вызовов subprocess и снятие разового таймера. В 3.2 при открытой Студии оставался вызов ps и awk каждые две секунды."
+  },
+  {
+    "id": 90,
+    "check": "Picom обновляет области XDamage",
+    "before": "fail",
+    "before_evidence": "use-damage = false;",
+    "action": "Включить XDamage и проверить отрисовку.",
+    "after": "pass",
+    "after_evidence": "use-damage = true;"
+  },
+  {
+    "id": 91,
+    "check": "Критический путь Lite нативный",
+    "before": "pass",
+    "before_evidence": "C++ Lite, меню GTK, Rust Files. Отдельно Glass на Python.",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "C++ Lite, меню GTK, Rust Files. Отдельно Glass на Python."
+  },
+  {
+    "id": 92,
+    "check": "README с архитектурой",
+    "before": "pass",
+    "before_evidence": "Пакеты и Super+G",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "Пакеты и Super+G"
+  },
+  {
+    "id": 93,
+    "check": "ISO, сборка и проверка суммы",
+    "before": "pass",
+    "before_evidence": "build.sh, sha256sum",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "build.sh, sha256sum"
+  },
+  {
+    "id": 94,
+    "check": "Инструкция по GGUF",
+    "before": "pass",
+    "before_evidence": "docs/AI.md",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "docs/AI.md"
+  },
+  {
+    "id": 95,
+    "check": "Три системы в README",
+    "before": "fail",
+    "before_evidence": "README.md",
+    "action": "Добавить одинаковые замеры трёх систем.",
+    "after": "pass",
+    "after_evidence": "README.md"
+  },
+  {
+    "id": 96,
+    "check": "Снимки в README",
+    "before": "pass",
+    "before_evidence": "8",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "9 PNG, QEMU screendump, ISO 3.2.1"
+  },
+  {
+    "id": 97,
+    "check": "План по открытым проектам",
+    "before": "pass",
+    "before_evidence": "docs/RESEARCH.md, подготовлен в A (документ из блока A)",
+    "action": "",
+    "after": "pass",
+    "after_evidence": "docs/RESEARCH.md, подготовлен в A (документ из блока A)"
+  }
+]

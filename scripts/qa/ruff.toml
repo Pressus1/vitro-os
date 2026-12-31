@@ -1,0 +1,2 @@
+# The probes use local modules on PYTHONPATH, even when run from a scratch directory.
+src = ["."]
