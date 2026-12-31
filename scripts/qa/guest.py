@@ -115,7 +115,7 @@ def guest():
         if i == 55:
             val = len(r.get("resources", [])) == 2
         if i == 56:
-            val = ("3.1" if d == "B" else "3.2") in json.loads(
+            val = ("3.1" if d == "B" else "3.3") in json.loads(
                 r["contents"][0]["text"]
             )["os"]
         if i == 57:

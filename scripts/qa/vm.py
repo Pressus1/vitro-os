@@ -58,7 +58,7 @@ def term(d):
     typeit("sudo sh /dev/vda;exit\n")
 
 
-def start(d, ram, thp="never", opt=""):
+def start(d, ram, thp="never", opt="", *, network=False):
     if Path("monitor").exists():
         try:
             qmp("query-status")
@@ -73,6 +73,15 @@ def start(d, ram, thp="never", opt=""):
         "anti": "",
         "B": "boot=live locales=ru_RU.UTF-8 keyboard-layouts=us,ru",
     }
+    nic = ["-nic", "none"]
+    if network:
+        # DHCP and link-state tests only. Never forward guest traffic to the LAN.
+        nic = [
+            "-netdev",
+            "user,id=eth,restrict=on",
+            "-device",
+            "virtio-net-pci,id=lan,netdev=eth",
+        ]
     args = [
         "qemu-system-x86_64",
         "-name",
@@ -88,8 +97,7 @@ def start(d, ram, thp="never", opt=""):
         "virtio",
         "-display",
         "none",
-        "-nic",
-        "none",
+        *nic,
         "-no-reboot",
         "-qmp",
         "unix:monitor,server=on,wait=off",
