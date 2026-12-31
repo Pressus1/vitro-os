@@ -1,34 +1,21 @@
 #!/bin/sh
-# VitroOS 1.0 — Smart Frosted Glass Compositor Launcher
-# Tries GLX + dual_kawase blur first; gracefully falls back to xrender if GLX unavailable.
-
-pkill -x picom 2>/dev/null || true
-sleep 0.15
-
-CONF="$HOME/.config/picom/picom.conf"
-MODE_FILE="$HOME/.config/vitro-glass-mode"
-MODE="standard"
-[ -f "$MODE_FILE" ] && MODE="$(cat "$MODE_FILE")"
-
-if [ "$MODE" = "off" ]; then
-    exit 0
-fi
-
-# Test if GLX is available (works on hardware GPUs and Mesa llvmpipe)
-GLX_OK=0
-if command -v glxinfo >/dev/null 2>&1; then
-    if glxinfo -B >/dev/null 2>&1; then
-        GLX_OK=1
+# A late start requested by Studio must not add a compositor to Lite.
+set -eu
+runtime="${XDG_RUNTIME_DIR:-$HOME/.cache}"
+mkdir -p "$runtime"
+exec 8>"$runtime/vitro-picom.lock"
+flock 8
+pkill -u "$(id -u)" -x picom 2>/dev/null || true
+[ "$(cat "$HOME/.config/vitro-desktop" 2>/dev/null || echo lite)" = glass ] || exit 0
+mode=$(cat "$HOME/.config/vitro-glass-mode" 2>/dev/null || echo standard)
+[ "$mode" != off ] || exit 0
+sleep .15
+conf="$HOME/.config/picom"
+if [ "$mode" != lite ] && glxinfo -B 2>/dev/null | grep -q 'Accelerated: yes'; then
+    if picom --experimental-backends --config "$conf/picom.conf" -b 8>&- >"$runtime/vitro-glx.log" 2>&1; then
+        sleep .35
+        pgrep -u "$(id -u)" -x picom >/dev/null && exit 0
     fi
 fi
-
-if [ "$GLX_OK" -eq 1 ] && [ "$MODE" != "lite" ]; then
-    picom --experimental-backends --config "$CONF" -b >/tmp/vitro-picom.log 2>&1
-    sleep 0.4
-    if pgrep -x picom >/dev/null 2>&1; then
-        exit 0
-    fi
-fi
-
-# Fallback: xrender transparency + rounded corners/shadows (ultra-low CPU/RAM)
-picom --backend xrender --config "$CONF" --no-fading-openclose -b >/tmp/vitro-picom-fallback.log 2>&1 || true
+# No GLX, no VSync dependency and no Kawase blur on software rendering.
+picom --config "$conf/xrender.conf" -b 8>&- >"$runtime/vitro-xrender.log" 2>&1

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VitroOS 2.0 — Native Modular Skills Engine (vitro-skill)"""
+"""VitroOS 3.2 — Native Modular Skills Engine (vitro-skill)"""
 
 import json
 import os

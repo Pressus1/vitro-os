@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VitroOS 2.1 — Студия Vitro (Sidebar Glass Architecture)
+VitroOS 3.2 — Студия Vitro (Sidebar Glass Architecture)
 Features:
   - Sculpted left sidebar rail (no generic GTK tabs!)
   - Glass & Scenes with active preset/wallpaper highlight borders
@@ -240,7 +240,7 @@ class VitroStudio(Gtk.Window):
         b_lbl = Gtk.Label(label="❖  Студия Vitro")
         b_lbl.set_xalign(0)
         b_lbl.get_style_context().add_class("rail-brand")
-        v_lbl = Gtk.Label(label="SPATIAL GLASS · V2.1")
+        v_lbl = Gtk.Label(label="SPATIAL GLASS · V3.2")
         v_lbl.set_xalign(0)
         v_lbl.get_style_context().add_class("rail-ver")
         rail_pad.pack_start(b_lbl, False, False, 0)
@@ -268,7 +268,7 @@ class VitroStudio(Gtk.Window):
             self.nav_btns[key] = btn
             rail_pad.pack_start(btn, False, False, 0)
 
-        mcp_pill = Gtk.Label(label="● MCP 2.0 АКТИВЕН")
+        mcp_pill = Gtk.Label(label="● MCP · STDIO")
         mcp_pill.get_style_context().add_class("st-ok")
         rail_pad.pack_end(mcp_pill, False, False, 4)
 
@@ -460,7 +460,7 @@ class VitroStudio(Gtk.Window):
         return True
 
     def page_sys(self):
-        p = self.make_page("Устройства и установка на диск", "Быстрый доступ к сети, звуку, экрану и мастеру установки VitroOS 2.1.")
+        p = self.make_page("Устройства и установка на диск", "Быстрый доступ к сети, звуку, экрану и мастеру установки VitroOS 3.2.")
         c1 = self.card("СИСТЕМНЫЕ УТИЛИТЫ")
         g = Gtk.Grid(column_spacing=10, row_spacing=10)
         for idx, (lbl, cmd) in enumerate([

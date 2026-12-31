@@ -5,6 +5,8 @@ cfg="$HOME/.config/vitro-desktop"
 runtime="${XDG_RUNTIME_DIR:-$HOME/.cache}"
 mkdir -p "$runtime"
 pid="$runtime/vitro-shell-${DISPLAY##*:}.pid"
+exec 9>"$pid.lock"
+flock 9
 mode=lite
 if [ -r "$cfg" ]; then read -r mode <"$cfg" || mode=lite; fi
 if [ "${1:-}" = toggle ]; then
@@ -21,8 +23,10 @@ if [ "${1:-}" = toggle ]; then
 fi
 echo $$ >"$pid"
 if [ "$mode" = glass ]; then
-    /usr/local/bin/vitro-picom-start &
+    /usr/local/bin/vitro-picom-start 9>&- &
+    exec 9>&-
     exec /usr/local/bin/vitro-shell
 fi
-pkill -u "$(id -u)" -x picom 2>/dev/null || true
+/usr/local/bin/vitro-picom-start 9>&- || true
+exec 9>&-
 exec /usr/bin/vitro-panel

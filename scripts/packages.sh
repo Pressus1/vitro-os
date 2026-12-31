@@ -9,7 +9,7 @@ export GNUPGHOME=/tmp/vitro-build/signing
 mkdir -p "$repo" "$GNUPGHOME" "$root/usr/share/keyrings" "$root/etc/apt/sources.list.d"
 chmod 700 "$GNUPGHOME"
 rm -f "$repo"/*.deb "$repo"/{Packages,Packages.gz,Release,InRelease}
-version=${VITRO_VERSION:-3.1.0-1}
+version=${VITRO_VERSION:-3.2.0-1}
 begin() {
     rm -rf "$stage"
     mkdir -p "$stage"/{DEBIAN,usr/bin,usr/share/applications}
@@ -56,15 +56,18 @@ done
 begin
 g++ "${flags[@]}" apps/native/ai.cpp -o "$stage/usr/bin/vitro-ai"
 for cpu in portable avx2; do
-    install -Dm755 "build/llama-$cpu" "$stage/usr/lib/vitro/llama-$cpu"
+    install -Dm755 "${VITRO_ENGINE_DIR:-build}/llama-$cpu" "$stage/usr/lib/vitro/llama-$cpu"
 done
-install -Dm644 build/llama/LICENSE "$stage/usr/share/doc/vitro-ai/copyright"
+install -Dm644 "${VITRO_ENGINE_DIR:-build}/llama/LICENSE" "$stage/usr/share/doc/vitro-ai/copyright"
 desktop vitro-ai "Локальный ИИ" "vitro-store model" system-run
 finish vitro-ai "libstdc++6, libgomp1, xfce4-terminal"
 begin
 install -Dm755 overlay/usr/local/bin/vitro-files "$stage/usr/local/bin/vitro-files"
 cp overlay/usr/share/applications/vitro-files.desktop "$stage/usr/share/applications/"
 finish vitro-files "libgtk-3-0"
+if [[ ${VITRO_KEEP_KERNEL:-0} == 1 ]]; then
+    cp /tmp/vitro-build/linux-vitro_*.deb "$repo/"
+else
 begin
 krel=$(cat /k/linux-source-6.1/include/config/kernel.release)
 [[ "$krel" == *-vitro ]]
@@ -83,9 +86,12 @@ if [ -e /boot/grub/grub.cfg ]; then update-grub; fi
 HOOK
 chmod 755 "$stage/DEBIAN/postinst"
 finish linux-vitro "initramfs-tools, kmod" "${krel%-vitro}+$version"
+fi
 begin
 mkdir -p "$stage/usr/local/bin" "$stage/usr/share" "$stage/etc"
 g++ "${flags[@]}" apps/native/panel.cpp $(pkg-config --cflags --libs cairo-xlib glib-2.0) -o "$stage/usr/bin/vitro-panel"
+mkdir -p "$stage/usr/lib/vitro"
+g++ "${flags[@]}" -fPIC -shared -Wl,-z,defs apps/native/glass.cpp $(pkg-config --cflags --libs gdk-x11-3.0 x11) -o "$stage/usr/lib/vitro/glass.so"
 g++ "${flags[@]}" apps/native/menu.cpp $(pkg-config --cflags --libs gtk+-3.0) -o "$stage/usr/bin/vitro-menu"
 for file in overlay/usr/local/bin/vitro-*; do
     if [[ ${file##*/} != vitro-files ]]; then install -m755 "$file" "$stage/usr/local/bin/"; fi
@@ -108,11 +114,15 @@ gpg --export > "$root/usr/share/keyrings/vitro.gpg"
 )
 echo 'deb [signed-by=/usr/share/keyrings/vitro.gpg] file:/opt/vitro/packages ./' > "$root/etc/apt/sources.list.d/vitro.list"
 chroot "$root" apt-get -o Dir::Etc::sourcelist=sources.list.d/vitro.list -o Dir::Etc::sourceparts=- update
-chroot "$root" bash -ec 'dpkg -i /opt/vitro/packages/*.deb'
+if [[ ${VITRO_KEEP_KERNEL:-0} == 1 ]]; then
+    chroot "$root" bash -ec 'dpkg -i /opt/vitro/packages/vitro-*.deb'
+else
+    chroot "$root" bash -ec 'dpkg -i /opt/vitro/packages/*.deb'
+fi
 chroot "$root" dpkg --audit
 for pkg in linux-vitro vitro-{desktop,drivers,files,store,update,ai}; do
     chroot "$root" dpkg -s "$pkg" | grep '^Status: install ok installed$'
 done
 cp docs/AI.md "$root/usr/share/doc/vitro-ai/"
-chroot "$root" vitro-ai --status
+if [[ -r "$root/proc/meminfo" ]]; then chroot "$root" vitro-ai --status; fi
 chroot "$root" apt-get clean
